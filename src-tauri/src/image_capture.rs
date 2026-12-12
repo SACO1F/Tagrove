@@ -1054,8 +1054,9 @@ mod tests {
     fn v4_upgrade_keeps_protective_backup() {
         let d = crate::fsops::TmpDir::new();
         let old = Store::open(d.path()).unwrap();
+        crate::question_matches::drop_schema(&old.conn);
         old.conn
-            .execute_batch("DELETE FROM schema_migrations WHERE version=5;PRAGMA user_version=4;")
+            .execute_batch("DROP TABLE questions;DELETE FROM schema_migrations WHERE version=13;DROP TABLE board_operations;DELETE FROM schema_migrations WHERE version=12;DROP TABLE board_edges;DROP TABLE board_nodes;DROP TABLE boards;DELETE FROM schema_migrations WHERE version=11;DROP TABLE operation_compensations;DROP TABLE evidence_operations;DROP TABLE evidence_refs;DELETE FROM schema_migrations WHERE version=10;DROP TABLE memory_events;DROP TABLE memory_ranges;DROP TABLE memory_settings;DELETE FROM schema_migrations WHERE version=9;DROP TABLE index_outbox;DROP TABLE operation_log;DROP TABLE project_files;DROP TABLE projects;DELETE FROM schema_migrations WHERE version=8;DELETE FROM schema_migrations WHERE version=5;PRAGMA user_version=4;")
             .unwrap();
         drop(old);
         let upgraded = Store::open(d.path()).unwrap();
@@ -1064,7 +1065,7 @@ mod tests {
                 .conn
                 .pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
                 .unwrap(),
-            7
+            crate::db::CURRENT_SCHEMA_VERSION
         );
         assert!(d
             .path()

@@ -64,13 +64,7 @@ impl Extractor {
             let number = row["number"].as_u64().unwrap_or(1);
             for (col, cell) in row["cells"].as_array().into_iter().flatten().enumerate() {
                 let value = cell["value"].as_str().unwrap_or("");
-                let mut n = col + 1;
-                let mut address = String::new();
-                while n > 0 {
-                    address.insert(0, (b'A' + ((n - 1) % 26) as u8) as char);
-                    n = (n - 1) / 26;
-                }
-                address.push_str(&number.to_string());
+                let address = crate::anchors::cell_address(number as usize, col);
                 if !self.push(value,json!({"kind":"sheet","sheet":selected,"sheetName":name,"row":number,"column":col,"cell":address,"label":format!("{name} · {address}")})) {return false;}
             }
         }

@@ -6,7 +6,7 @@
   width: 160px;
   flex-shrink: 0;
 }
-.app-shell .filter-line .date-filter-field > input {
+.app-shell .date-filter-field > input {
   width: 100%;
   max-width: none;
   min-width: 0;
@@ -14,17 +14,33 @@
   padding: 5px 34px 5px 8px;
   font-variant-numeric: tabular-nums;
 }
-.app-shell .date-filter-field > .date-calendar-trigger {
+:root .app-shell .date-filter-field > .date-calendar-trigger {
   position: absolute;
   right: 3px;
   top: 0;
   bottom: 0;
   margin-block: auto;
   transform: none;
+  display: grid;
+  place-items: center;
   width: 28px;
   height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
   color: var(--muted);
+  box-shadow: none;
 }
+
+:root
+  .app-shell
+  .date-filter-field
+  > .date-calendar-trigger:is(:hover, [aria-expanded="true"]) {
+  background: var(--hover);
+  color: var(--accent);
+}
+
 .date-field-error {
   position: absolute;
   top: 100%;

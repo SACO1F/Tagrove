@@ -15,6 +15,21 @@ type Preview = {
   tagCount?: number;
   aliasCount?: number;
   aliasConflicts?: string[];
+  projectCount?: number;
+  projectMemberCount?: number;
+  evidenceRefCount?: number;
+  omittedMemberCount?: number;
+  excerptOnlyCount?: number;
+  originConflicts?: unknown[];
+  selectedBranchCount?: number;
+  ancestorBranchCount?: number;
+  missingBranchMaterialCount?: number;
+  unavailableBranchReferenceCount?: number;
+  branches?: { id: string; name: string; selected: boolean }[];
+  boardTitle?: string;
+  boardCardCount?: number;
+  boardMissingReferenceCount?: number;
+  boardOriginals?: { id: string; name: string }[];
   version?: string;
   missing?: string[];
   files: {
@@ -25,20 +40,33 @@ type Preview = {
   }[];
 };
 type Result = { path: string; fileCount: number; notice?: string };
+export type BoardSelection = {
+  boardId: string;
+  expectedVersion: number;
+  nodeIds: string[];
+};
 export function TransferDialog({
   mode,
   ids,
   tags,
+  branchScope,
+  boardSelection,
   onClose,
   onImported,
 }: {
   mode: "export" | "import";
   ids: string[];
   tags: Tag[];
+  branchScope?: { id: string; files: { id: string; name: string }[] };
+  boardSelection?: BoardSelection;
   onClose: () => void;
   onImported: () => void;
 }) {
   const [tagId, setTagId] = useState("");
+  const [selectedOriginals, setSelectedOriginals] = useState<string[]>([]);
+  const [boardOriginals, setBoardOriginals] = useState<
+    NonNullable<Preview["boardOriginals"]>
+  >([]);
   const [path, setPath] = useState("");
   const [destination, setDestination] = useState("");
   const [preview, setPreview] = useState<Preview>();
@@ -50,17 +78,39 @@ export function TransferDialog({
   const [cancelling, setCancelling] = useState(false);
   const [cancelAvailable, setCancelAvailable] = useState(false);
   const [status, setStatus] = useState<TransferStatus>();
+  const resultFocus = useRef<HTMLDivElement>(null);
   const lock = useRef(false);
   const request = useRef(0);
   const isExport = mode === "export";
+  const branchId = branchScope?.id;
+  const scoped = !!(branchId || boardSelection);
+  const exportIds = scoped ? selectedOriginals : ids;
+  const originals = branchScope?.files ?? boardOriginals;
+  useEffect(() => {
+    if (result)
+      resultFocus.current
+        ?.closest('[role="dialog"]')
+        ?.querySelector<HTMLButtonElement>(".modal-header button")
+        ?.focus();
+  }, [result]);
   useEffect(() => {
     if (!isExport) return;
     const token = ++request.current;
     setPreview(undefined);
     setError("");
-    api<Preview>("package.plan", { ids, tagId })
+    api<Preview>("package.plan", {
+      ids: exportIds,
+      tagId,
+      ...(branchId ? { branchIds: [branchId] } : {}),
+      ...(boardSelection ? { boardSelection } : {}),
+    })
       .then((value) => {
-        if (token === request.current) setPreview(value);
+        if (token !== request.current) return;
+        setPreview(value);
+        if (value.boardOriginals)
+          setBoardOriginals((old) =>
+            old.length ? old : (value.boardOriginals ?? []),
+          );
       })
       .catch((e) => {
         if (token === request.current) setError(message(e));
@@ -68,7 +118,7 @@ export function TransferDialog({
     return () => {
       request.current++;
     };
-  }, [isExport, ids, tagId]);
+  }, [isExport, exportIds, tagId, branchId, boardSelection]);
   useEffect(() => {
     if (!busy) return;
     let active = true;
@@ -156,7 +206,15 @@ export function TransferDialog({
     try {
       const completed = await api<Result>(
         isExport ? "package.export" : "package.import",
-        { ids, tagId, path, destination, fingerprint: preview.fingerprint },
+        {
+          ids: exportIds,
+          tagId,
+          path,
+          destination,
+          fingerprint: preview.fingerprint,
+          ...(branchId ? { branchIds: [branchId] } : {}),
+          ...(boardSelection ? { boardSelection } : {}),
+        },
       );
       setResult(completed);
       if (!isExport) onImported();
@@ -178,11 +236,15 @@ export function TransferDialog({
         {!result ? (
           <>
             <p className="muted">
-              {isExport
-                ? ui("原文件、标签、备注与收藏一起交接。")
-                : ui("按原文件夹归类复制，并加入当前资料库。")}
+              {boardSelection
+                ? ui("交接选定卡片与引用。可选择随包附带的原件。")
+                : branchId
+                  ? ui("选择随方案交接的原件。未选原件仍保留关联记录。")
+                  : isExport
+                    ? ui("原文件、标注和相关项目引用一起交接。")
+                    : ui("按原文件夹归类复制，并加入当前资料库。")}
             </p>
-            {isExport && (
+            {isExport && !scoped && (
               <label className="transfer-field">
                 <span>{ui("交接范围")}</span>
                 <GlideSelect
@@ -206,6 +268,38 @@ export function TransferDialog({
                   ]}
                 />
               </label>
+            )}
+            {scoped && (
+              <details>
+                <summary>
+                  {tf("随附原件（已选 {0} 项）", selectedOriginals.length)}
+                </summary>
+                <div className="scheme-picks">
+                  {!originals.length && (branchScope || preview) && (
+                    <></>
+                  )}
+                  {originals.map((file) => (
+                    <label className="scheme-check" key={file.id}>
+                      <input
+                        type="checkbox"
+                        disabled={busy}
+                        checked={selectedOriginals.includes(file.id)}
+                        onChange={(event) => {
+                          setPreview(undefined);
+                          setSelectedOriginals(
+                            event.target.checked
+                              ? [...selectedOriginals, file.id]
+                              : selectedOriginals.filter(
+                                  (id) => id !== file.id,
+                                ),
+                          );
+                        }}
+                      />
+                      {file.name}
+                    </label>
+                  ))}
+                </div>
+              </details>
             )}
             <label className="transfer-field">
               <span>{isExport ? ui("资料包保存位置") : ui("资料包文件")}</span>
@@ -240,26 +334,28 @@ export function TransferDialog({
                   <RefreshCw size={14} />
                   {ui("校验并预览")}
                 </button>
-                <label className="transfer-field">
-                  <span>{ui("文件接收位置")}</span>
-                  <div className="export-destination">
-                    <input
-                      aria-label={ui("资料包接收目录")}
-                      value={destination}
-                      disabled={busy}
-                      placeholder={ui("选择或粘贴文件夹路径")}
-                      onChange={(e) => setDestination(e.target.value)}
-                    />
-                    <button
-                      className="button"
-                      aria-label={ui("选择资料包接收目录")}
-                      onClick={() => void chooseDestination()}
-                      disabled={busy}
-                    >
-                      <FolderOpen size={16} />
-                    </button>
-                  </div>
-                </label>
+                {preview?.fileCount !== 0 && (
+                  <label className="transfer-field">
+                    <span>{ui("文件接收位置")}</span>
+                    <div className="export-destination">
+                      <input
+                        aria-label={ui("资料包接收目录")}
+                        value={destination}
+                        disabled={busy}
+                        placeholder={ui("选择或粘贴文件夹路径")}
+                        onChange={(e) => setDestination(e.target.value)}
+                      />
+                      <button
+                        className="button"
+                        aria-label={ui("选择资料包接收目录")}
+                        onClick={() => void chooseDestination()}
+                        disabled={busy}
+                      >
+                        <FolderOpen size={16} />
+                      </button>
+                    </div>
+                  </label>
+                )}
               </>
             )}
             {preview && (
@@ -269,6 +365,82 @@ export function TransferDialog({
                     {c}
                   </p>
                 ))}
+                {!!preview.projectCount && (
+                  <p>
+                    {tf(
+                      "包含 {0} 个项目、{1} 条成员用途和 {2} 条引用。",
+                      preview.projectCount,
+                      preview.projectMemberCount || 0,
+                      preview.evidenceRefCount || 0,
+                    )}
+                  </p>
+                )}
+                {!!preview.boardCardCount && (
+                  <p>
+                    {tf(
+                      "研究板「{0}」· {1} 张卡片",
+                      preview.boardTitle,
+                      preview.boardCardCount,
+                    )}
+                  </p>
+                )}
+                {!!preview.boardMissingReferenceCount && (
+                  <p className="muted">
+                    {tf(
+                      "{0} 条引用已缺失或移除，交接时保留占位。",
+                      preview.boardMissingReferenceCount,
+                    )}
+                  </p>
+                )}
+                {!!preview.selectedBranchCount && (
+                  <div>
+                    <p>
+                      {tf(
+                        "包含 {0} 个选中方案和 {1} 个所需祖先。",
+                        preview.selectedBranchCount,
+                        preview.ancestorBranchCount || 0,
+                      )}
+                    </p>
+                    <ul>
+                      {preview.branches?.map((item) => (
+                        <li key={item.id}>
+                          <span>{item.name}</span>
+                          <small>
+                            {ui(item.selected ? "选中方案" : "派生基准")}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                    {!!(
+                      preview.missingBranchMaterialCount ||
+                      preview.unavailableBranchReferenceCount
+                    ) && (
+                      <p className="muted">
+                        {tf(
+                          "{0} 项资料未附原件，{1} 条引用仅保留历史记录。",
+                          preview.missingBranchMaterialCount || 0,
+                          preview.unavailableBranchReferenceCount || 0,
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {!!(preview.omittedMemberCount || preview.excerptOnlyCount) && (
+                  <p className="muted">
+                    {tf(
+                      "部分交接：{0} 条成员未包含，{1} 条引用仅保留摘录或区域信息。",
+                      preview.omittedMemberCount || 0,
+                      preview.excerptOnlyCount || 0,
+                    )}
+                  </p>
+                )}
+                {!!preview.originConflicts?.length && (
+                  <p className="tag-form-error" role="alert">
+                    {ui(
+                      "当前库已有同源资料或项目；请在独立资料库接收，当前版本不自动合并。",
+                    )}
+                  </p>
+                )}
                 <div className="transfer-counts">
                   <strong>
                     {preview.fileCount} {ui("个文件")}
@@ -285,24 +457,26 @@ export function TransferDialog({
                     </span>
                   )}
                 </div>
-                <details>
-                  <summary>
-                    {ui("查看文件清单")}
-                    {preview.fileCount > 100 ? ui("（前 100 项）") : ""}
-                  </summary>
-                  <ul>
-                    {preview.files.map((f, i) => (
-                      <li key={i}>
-                        <span>{f.name}</span>
-                        <small>
-                          {f.tagCount} {ui("标签")}
-                          {f.hasNote ? ui(" · 备注") : ""}
-                          {f.favorite ? ui(" · 收藏") : ""}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
+                {preview.files.length > 0 && (
+                  <details>
+                    <summary>
+                      {ui("查看文件清单")}
+                      {preview.fileCount > 100 ? ui("（前 100 项）") : ""}
+                    </summary>
+                    <ul>
+                      {preview.files.map((f, i) => (
+                        <li key={i}>
+                          <span>{f.name}</span>
+                          <small>
+                            {f.tagCount} {ui("标签")}
+                            {f.hasNote ? ui(" · 备注") : ""}
+                            {f.favorite ? ui(" · 收藏") : ""}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </div>
             )}
             {missing.length > 0 && (
@@ -365,8 +539,9 @@ export function TransferDialog({
                   !preview ||
                   missing.length > 0 ||
                   !!preview?.aliasConflicts?.length ||
+                  !!preview?.originConflicts?.length ||
                   !path.trim() ||
-                  (!isExport && !destination.trim())
+                  (!isExport && preview.fileCount > 0 && !destination.trim())
                 }
               >
                 {isExport ? <Download size={16} /> : <Upload size={16} />}{" "}
@@ -375,14 +550,19 @@ export function TransferDialog({
             )}
           </>
         ) : (
-          <div role="status" className="export-result">
+          <div ref={resultFocus} role="status" className="export-result">
             <strong>
-              {isExport ? ui("已导出") : ui("已导入")} {result.fileCount}{" "}
-              {ui("个文件")}
+              {preview?.boardCardCount
+                ? ui(isExport ? "研究板资料包已导出" : "研究板已导入")
+                : preview?.selectedBranchCount && result.fileCount === 0
+                  ? ui(isExport ? "方案资料包已导出" : "方案已导入")
+                  : `${ui(isExport ? "已导出" : "已导入")} ${result.fileCount} ${ui("个文件")}`}
             </strong>
-            <p className="export-path">{result.path}</p>
+            {(isExport || result.fileCount > 0) && (
+              <p className="export-path">{result.path}</p>
+            )}
             {result.notice && <p>{result.notice}</p>}
-            {!isExport && (
+            {!isExport && result.fileCount > 0 && (
               <button
                 className="button"
                 onClick={() =>

@@ -214,11 +214,10 @@
 .app-shell.sidebar-is-resizing .sidebar .brand {
   transition: none;
 }
-.app-shell .main-nav button.active {
-  background: var(--glass-strong);
-  box-shadow:
-    var(--glass-shadow),
-    inset 0 1px 0 var(--glass-border);
+.app-shell .main-nav button.active,
+.app-shell .sidebar-bottom button.active {
+  background: var(--accent-soft);
+  box-shadow: var(--control-shadow);
 }
 .app-shell .sidebar-tag-row:hover,
 .app-shell .sidebar-tag-row:focus-within {
@@ -247,9 +246,9 @@
 }
 .app-shell .button {
   border-radius: 10px;
-  background: var(--glass-surface);
-  border-color: var(--glass-outline);
-  box-shadow: inset 0 1px 0 var(--glass-border);
+  background: var(--panel);
+  border-color: var(--control-edge);
+  box-shadow: var(--control-shadow);
 }
 .app-shell .button.primary {
   background: var(--accent);
@@ -262,11 +261,10 @@
 }
 .app-shell .file-card {
   border-radius: 12px;
-  background: var(--glass-surface);
-  box-shadow: inset 0 1px 0 var(--glass-border);
+  background: var(--panel);
 }
 .app-shell .file-card:hover:not(:disabled) {
-  background: var(--glass-strong);
+  background: var(--hover);
 }
 .app-shell .masonry-card {
   background: var(--thumb);
@@ -283,19 +281,6 @@
 }
 .app-shell .gallery-document-name {
   background: var(--glass-strong);
-}
-.app-shell .tag-fab {
-  background: var(--glass-strong);
-  color: var(--accent);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    0 6px 22px #163c301a,
-    inset 0 1px 0 #ffffff30;
-  backdrop-filter: blur(18px);
-}
-.app-shell .tag-fab:hover:not(:disabled) {
-  background: var(--glass-surface);
-  filter: none;
 }
 .app-shell .icon-button {
   border-radius: 8px;
@@ -587,3 +572,60 @@
     will-change: auto;
   }
 }
+
+.desktop-shortcut-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 230px;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+.desktop-shortcut-controls input {
+  width: 100%;
+  text-align: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.desktop-shortcut-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.desktop-shortcut-controls > .muted {
+  font-size: 12px;
+  text-align: right;
+}
+@media (max-width: 700px) {
+  .desktop-shortcut-row {
+    flex-wrap: wrap;
+  }
+}
+
+.desktop-close-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.desktop-remember-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  width: fit-content;
+  cursor: pointer;
+}
+.desktop-remember-choice input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.app-shell .sidebar-project-nav{margin-top:0;padding-bottom:0}
+.app-shell .app-topbar{border-bottom:0}.app-shell > .sidebar{border-right:0}.app-shell > .workspace{border-top:1px solid var(--line);border-left:1px solid var(--line);border-top-left-radius:var(--window-corner-radius, 8px);overflow:hidden}
+.app-shell .view-controls[data-view="graph"]::before{transform:translateX(200%)}
+

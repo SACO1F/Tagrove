@@ -4,13 +4,13 @@
   <p><strong>顺手贴上标签，随时找回资料。<br/>Tag it now. Find it when it matters.</strong></p>
   <p>整理本地文件、图片与网页，让参考资料重新派上用场。<br/>A local workspace for files, images and web references.</p>
   <p>
-    <a href="https://github.com/SACO1F/Tagrove/releases/tag/v0.6.12"><img alt="Release 0.6.12" src="https://img.shields.io/badge/release-0.6.12-315c9c" /></a>
+    <a href="https://github.com/SACO1F/Tagrove/releases/tag/v0.6.13"><img alt="Release 0.6.13" src="https://img.shields.io/badge/release-0.6.13-315c9c" /></a>
     <img alt="Windows 11 x64 verified" src="https://img.shields.io/badge/verified-Windows%2011%20x64-56667a" />
     <img alt="Tauri 2 and React" src="https://img.shields.io/badge/Tauri%202-React-315c9c" />
     <img alt="Local library" src="https://img.shields.io/badge/library-local-596579" />
   </p>
   <p>
-    <a href="https://github.com/SACO1F/Tagrove/releases/tag/v0.6.12"><strong>下载 / Download v0.6.12</strong></a> ·
+    <a href="https://github.com/SACO1F/Tagrove/releases/tag/v0.6.13"><strong>下载 / Download v0.6.13</strong></a> ·
     <a href="docs/user-manual-v0.6.12.zh-CN.md">中文说明</a> ·
     <a href="docs/user-manual-v0.6.12.en.md">English guide</a> ·
     <a href="browser-extension/README.md">插件 / Extension</a>
@@ -19,7 +19,7 @@
 
 ---
 
-> **Edge 商店适配预发布版 / Edge store compatibility preview:** [v0.6.13-edge-store.1](https://github.com/SACO1F/Tagrove/releases/tag/v0.6.13-edge-store.1) 新增 Edge 独立连接，并兼容已确认的 Edge 商店 CRX ID；提供独立 EXE 和安装包，商店签名安装尚待验收。当前正式版仍为下方 **v0.6.12**。 / Adds independent Edge connections and the confirmed Edge store identity. Standalone EXE and installer are available; store-signed installation remains unverified. The stable release below remains v0.6.12.
+**最新版本 / Latest release · v0.6.13** · [更新与验收范围 / Changes and validation](docs/release-v0.6.13-public.md)
 
 [网页采集隐私政策 / Web capture privacy policy](docs/privacy-policy.md) · [商店审核测试说明 / Store review testing](docs/store-review-v0.6.13-edge-store.1.md)
 
@@ -33,15 +33,16 @@
 
 | 文件 / Asset | 用途 / Purpose |
 | --- | --- |
-| **[Windows 安装包 / Installer](https://github.com/SACO1F/Tagrove/releases/download/v0.6.12/Shiqian-v0.6.12-Windows-x64-setup.exe)** | 日常使用与同事安装。/ Recommended for installation and colleagues. |
-| **[直接运行 EXE / Standalone executable](https://github.com/SACO1F/Tagrove/releases/download/v0.6.12/Shiqian-v0.6.12-Windows-x64.exe)** | 无需安装步骤；仍需 WebView2，沿用当前用户资料库。/ Run directly; requires WebView2 and uses the current user's library. |
-| **[Chrome 插件 / Extension ZIP](https://github.com/SACO1F/Tagrove/releases/download/v0.6.12/Shiqian-v0.6.12-Chrome-extension.zip)** | 解压后通过开发者模式加载，详见下方步骤。/ Unpack and load in developer mode. |
-| [源码 / Source ZIP](https://github.com/SACO1F/Tagrove/releases/download/v0.6.12/Shiqian-v0.6.12-source.zip) | 对应发布提交的源码。/ Source snapshot of the release commit. |
-| [SHA256 校验 / Checksums](https://github.com/SACO1F/Tagrove/releases/download/v0.6.12/SHA256SUMS.txt) | 检查下载完整性。/ Verify download integrity. |
+| **[Windows 安装包 / Installer](https://github.com/SACO1F/Tagrove/releases/download/v0.6.13/Shiqian-v0.6.13-Windows-x64-setup.exe)** | 日常使用与同事安装。/ Recommended for installation and colleagues. |
+| **[直接运行 EXE / Standalone executable](https://github.com/SACO1F/Tagrove/releases/download/v0.6.13/Shiqian-v0.6.13-Windows-x64.exe)** | 无需安装步骤；仍需 WebView2，沿用当前用户资料库。/ Run directly; requires WebView2 and uses the current user's library. |
+| **[Chrome 插件 / Extension ZIP](https://github.com/SACO1F/Tagrove/releases/download/v0.6.13/Shiqian-v0.6.13-Chrome-extension.zip)** | 解压后通过开发者模式加载，详见下方步骤。/ Unpack and load in developer mode. |
+| **[Edge 插件 / Extension ZIP](https://github.com/SACO1F/Tagrove/releases/download/v0.6.13/Shiqian-v0.6.13-Edge-extension.zip)** | 在 Edge 扩展管理中以开发人员模式加载。/ Load in Edge developer mode. |
+| [源码 / Source ZIP](https://github.com/SACO1F/Tagrove/releases/download/v0.6.13/Shiqian-v0.6.13-source.zip) | 对应发布提交的源码。/ Source snapshot of the release commit. |
+| [SHA256 校验 / Checksums](https://github.com/SACO1F/Tagrove/releases/download/v0.6.13/SHA256SUMS.txt) | 检查下载完整性。/ Verify download integrity. |
 
-**已验证环境：Windows 11 x64。** Windows 10 尚未完成同等实机验证；不提供 macOS / Linux 安装包。本版未做商业代码签名，Windows 可能显示未知发布者提示。WebView2 是运行要求；安装流程可能需要联网准备该运行环境。
+**本次已验证 Windows x64 的直接运行版。** 安装、升级与卸载尚未执行；不提供 macOS / Linux 安装包。本版未做商业代码签名，Windows 可能显示未知发布者提示。WebView2 是运行要求；安装流程可能需要联网准备该运行环境。
 
-**Verified environment: Windows 11 x64.** Equivalent Windows 10 acceptance is not complete. No macOS/Linux packages are provided. This release is not commercially code-signed, so Windows may show an unknown-publisher notice. WebView2 is required; setup may need a network connection to prepare it.
+**Verified for this build: Windows x64 standalone executable.** Installation, upgrade and uninstall remain unverified. No macOS/Linux packages are provided. This release is not commercially code-signed, so Windows may show an unknown-publisher notice. WebView2 is required; setup may need a network connection to prepare it.
 
 升级前导出标注备份，重要原件另行备份；完全退出旧版，再安装或运行新版。安装器要求卸载旧版时保留用户信息，不要删除资料库。独立 EXE 的含义是可直接运行，**不是把资料存到 EXE 旁边的便携资料库**。不要同时运行两个版本写入同一资料库。
 
@@ -122,13 +123,13 @@ The extension is currently **manually loaded in developer mode** and its interfa
 
 1. 下载本版扩展 ZIP，解压到长期保留的目录。
 2. Chrome 打开 `chrome://extensions`，开启“开发者模式”，点击“加载已解压的扩展程序”，选择含 `manifest.json` 的文件夹。
-3. 固定扩展到工具栏；运行桌面版 0.6.12，在“偏好设置 → 浏览器采集”连接 Chrome 扩展。
+3. 固定扩展到工具栏；运行桌面版 0.6.13，在“偏好设置 → 浏览器采集”连接 Chrome 扩展。
 4. 回到普通 HTTP／HTTPS 网页，点击插件图标，检查已连接桌面版本。
 5. 升级扩展时覆盖**原目录**后点击“重新加载”，保留原 Chrome 配置、扩展 ID 和待处理队列。移动 EXE 后在桌面修复浏览器连接。
 
 1. Download the extension ZIP and unpack it into a permanent directory.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
-3. Pin the extension. Run desktop 0.6.12, then connect Chrome under **Preferences → Browser capture**.
+3. Pin the extension. Run desktop 0.6.13, then connect Chrome under **Preferences → Browser capture**.
 4. Open an ordinary HTTP/HTTPS page and check the desktop connection from the toolbar popup.
 5. To upgrade, replace files in the **same folder** and click **Reload**. Keep the Chrome profile, extension ID and pending queue. Repair the desktop connection after moving the EXE.
 
@@ -211,14 +212,14 @@ src-tauri/icons/        原生和安装器图标 / Native and installer icons
 docs/                   说明、验证与计划 / Guides, validation, plans
 ```
 
-本版合入 SQLite 3.51.3 与恢复回归；自动化、隔离资料库和用户实机反馈各有明确范围，详见[验证说明](docs/validation-v0.6.12.md)。Office 自动化受本机安装、位数、接口、字体和复杂排版影响；外部网站与 AI 服务也受各自网络／权限限制。未实现实时云同步，不能将活跃 SQLite/WAL 直接放入网盘并发使用。
+本版的自动化与隔离资料库验证范围见[发布说明](docs/release-v0.6.13-public.md)。Office 自动化受本机安装、位数、接口、字体和复杂排版影响；外部网站与 AI 服务也受各自网络／权限限制。未实现实时云同步，不能将活跃 SQLite/WAL 直接放入网盘并发使用。
 
-This release includes SQLite 3.51.3 and recovery regressions. Automated checks, isolated-library tests and user feedback have distinct scopes; see [validation](docs/validation-v0.6.12.md). Office automation depends on the local installation, interfaces, fonts and layout. Websites and AI providers have their own network/access limits. Real-time cloud synchronization is not implemented; do not concurrently sync a live SQLite/WAL library through a cloud drive.
+See the [release notes](docs/release-v0.6.13-public.md) for the scope of automated and isolated-library testing. Office automation depends on the local installation, interfaces, fonts and layout. Websites and AI providers have their own network/access limits. Real-time cloud synchronization is not implemented; do not concurrently sync a live SQLite/WAL library through a cloud drive.
 
 更多内容 / More：
 
 - [中文使用说明](docs/user-manual-v0.6.12.zh-CN.md) · [English guide](docs/user-manual-v0.6.12.en.md)
-- [v0.6.12 发布说明 / Release notes](docs/release-v0.6.12.md)
+- [v0.6.13 发布说明 / Release notes](docs/release-v0.6.13-public.md)
 - [完整版本变更 / Changelog](CHANGELOG.md)
 - [后续计划 / Development plan](docs/post-acceptance-plan-2026-10-18.zh-CN.md)
 - [第三方声明 / Third-party notices](THIRD_PARTY_NOTICES.md)

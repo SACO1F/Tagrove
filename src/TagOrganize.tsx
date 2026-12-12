@@ -1,5 +1,6 @@
 import { t as ui, tf } from "./i18n";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Bookmark,
   GitMerge,
@@ -127,7 +128,7 @@ export function MergeTagDialog({
             </span>
           </div>
         ) : !choices.length ? (
-          <p>{ui("请先创建另一个普通标签。")}</p>
+          <></>
         ) : null}
         <p className="muted">
           {ui("合并后移除「")}
@@ -288,22 +289,21 @@ export function CollectionsBar({
   collections,
   query,
   tags,
-  showSave,
+  canSave,
   onApply,
   onChanged,
 }: {
   collections: SavedCollection[];
   query: Query;
   tags: Tag[];
-  showSave: boolean;
-  onApply: (q: Query, editConditions?: boolean) => void;
+  canSave: boolean;
+  onApply: (q: Query) => void;
   onChanged: () => Promise<unknown>;
 }) {
   const [saving, setSaving] = useState(false);
   const [managing, setManaging] = useState(false);
   const [editing, setEditing] = useState<SavedCollection>();
   const [draft, setDraft] = useState<Query>(query);
-  const [directoryCheck, setDirectoryCheck] = useState<SavedCollection>();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -317,10 +317,6 @@ export function CollectionsBar({
       return;
     }
     setError("");
-    if (c.query.directory) {
-      setDirectoryCheck(c);
-      return;
-    }
     onApply({ ...c.query, offset: 0, limit: 100 });
   }
   async function save() {
@@ -378,11 +374,13 @@ export function CollectionsBar({
     setError("");
   }
   return (
-    <>
-      {(collections.length > 0 || showSave) && (
-        <div className="collections-bar" aria-label={ui("保存的筛选集合")}>
+    <section className="saved-filters" aria-label={ui("保存的筛选集合")}>
+      <header className="collections-bar">
+        <h3>{ui("保存的筛选集合")}</h3>
+        <div className="collection-actions">
           {!!collections.length && (
             <button
+              type="button"
               className="button quiet"
               onClick={() => {
                 setManaging(true);
@@ -393,84 +391,50 @@ export function CollectionsBar({
               {ui("管理集合")}
             </button>
           )}
-          <div className="collection-items">
-            {collections.map((c) => (
-              <span className="collection-chip" key={c.id}>
-                <button
-                  disabled={busy}
-                  onClick={() => apply(c)}
-                  aria-label={tf("应用筛选{0}", c.name)}
-                >
-                  <Bookmark size={13} />
-                  {c.name}
-                </button>
-                <button
-                  disabled={busy}
-                  aria-label={tf("删除筛选{0}", c.name)}
-                  onClick={() => void remove(c.id)}
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            ))}
-            {showSave && (
+          <button
+            type="button"
+            className="button"
+            disabled={!canSave}
+            onClick={() => {
+              setEditing(undefined);
+              setDraft(query);
+              setName("");
+              setSaving(true);
+              setError("");
+            }}
+          >
+            <Plus size={13} />
+            {ui("保存筛选")}
+          </button>
+        </div>
+      </header>
+      {collections.length > 0 && (
+        <div className="collection-items">
+          {collections.map((c) => (
+            <span className="collection-chip" key={c.id}>
               <button
-                className="button"
-                onClick={() => {
-                  setEditing(undefined);
-                  setDraft({ ...query });
-                  setName("");
-                  setSaving(true);
-                  setError("");
-                }}
+                type="button"
+                disabled={busy}
+                onClick={() => apply(c)}
+                aria-label={tf("应用筛选{0}", c.name)}
+                title={c.name}
               >
-                <Plus size={13} />
-                {ui("保存筛选")}
+                <Bookmark size={13} />
+                <span>{c.name}</span>
               </button>
-            )}
-          </div>
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={tf("删除筛选{0}", c.name)}
+                onClick={() => void remove(c.id)}
+              >
+                <X size={12} />
+              </button>
+            </span>
+          ))}
         </div>
       )}
-      {directoryCheck && (
-        <Modal
-          title={ui("核对集合目录")}
-          onClose={() => setDirectoryCheck(undefined)}
-        >
-          <div className="modal-content organize-dialog">
-            <p>
-              「{directoryCheck.name}
-              {ui("」会在以下本机目录查找文件，请确认路径仍然适用。")}
-            </p>
-            <code className="collection-path">
-              {directoryCheck.query.directory}
-            </code>
-            <div className="organize-actions">
-              <button
-                className="button"
-                onClick={() => {
-                  onApply(
-                    { ...directoryCheck.query, offset: 0, limit: 100 },
-                    true,
-                  );
-                  setDirectoryCheck(undefined);
-                }}
-              >
-                {ui("修改条件")}
-              </button>
-              <button
-                className="button primary"
-                onClick={() => {
-                  onApply({ ...directoryCheck.query, offset: 0, limit: 100 });
-                  setDirectoryCheck(undefined);
-                }}
-              >
-                {ui("应用筛选")}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-      {managing && (
+      {managing && createPortal(
         <Modal
           title={ui("管理筛选集合")}
           onClose={() => setManaging(false)}
@@ -514,21 +478,22 @@ export function CollectionsBar({
                 </button>
               </div>
             ))}
-            {!collections.length && <p className="muted">{ui("暂无集合")}</p>}
+            {!collections.length && <></>}
             {error && (
               <p role="alert" className="tag-form-error">
                 {error}
               </p>
             )}
           </div>
-        </Modal>
+        </Modal>,
+        document.body,
       )}
       {error && !saving && !managing && (
         <p className="collection-error" role="alert">
           {error}
         </p>
       )}
-      {saving && (
+      {saving && createPortal(
         <Modal
           title={editing ? ui("编辑筛选集合") : ui("保存筛选集合")}
           onClose={() => setSaving(false)}
@@ -576,8 +541,9 @@ export function CollectionsBar({
               </button>
             </div>
           </form>
-        </Modal>
+        </Modal>,
+        document.body,
       )}
-    </>
+    </section>
   );
 }

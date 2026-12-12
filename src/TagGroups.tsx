@@ -187,9 +187,7 @@ export function GroupManager({
   return (
     <div className="group-manager">
       <h3>{ui("标签分类")}</h3>
-      <p className="muted">
-        {ui("分类只整理标签；删除分类后，标签回到未分类。")}
-      </p>
+      <></>
       <form
         className="group-create"
         onSubmit={(e) => {
@@ -286,6 +284,7 @@ export function GroupManager({
       </div>
       <h4>{ui("标签归属")}</h4>
       <input
+        className="search-focus"
         aria-label={ui("搜索待分类标签")}
         placeholder={ui("搜索普通标签")}
         value={query}
@@ -362,7 +361,7 @@ export function GroupAssignDialog({
           ]}
           onChange={setGroup}
         />
-        <p className="muted">{ui("仅调整标签归属，文件上的标签保持不变。")}</p>
+        <></>
         <button
           className="button primary"
           disabled={busy || !state}

@@ -93,9 +93,7 @@ export function ExportTagDialog({
                 <FolderOpen size={16} />
               </button>
             </div>
-            <p className="subtle">
-              {ui("同名文件自动编号，未能复制的文件列入导出清单。")}
-            </p>
+            <></>
             <button
               className="button primary"
               onClick={() => void start()}
@@ -128,7 +126,7 @@ export function ExportTagDialog({
                   </p>
                 ))}
                 {result.failed > 20 && (
-                  <p>{ui("完整记录见文件夹内的导出清单。")}</p>
+                  <></>
                 )}
               </details>
             )}

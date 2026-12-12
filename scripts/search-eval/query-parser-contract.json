@@ -1,0 +1,2289 @@
+{
+  "version": 1,
+  "anchor": 1792713600000,
+  "tags": [
+    {
+      "id": "tag-community",
+      "name": "社区项目",
+      "aliases": ["社区工程"]
+    },
+    {
+      "id": "tag-done",
+      "name": "已完成",
+      "aliases": []
+    },
+    {
+      "id": "tag-pdf",
+      "name": "PDF",
+      "aliases": []
+    },
+    {
+      "id": "tag-emoji",
+      "name": "😀参考",
+      "aliases": []
+    }
+  ],
+  "cases": [
+    {
+      "id": "first-scenario",
+      "split": "development",
+      "text": "最近30天修改的 PDF，包含「社区项目」，寻找与遮雨入口有关的内容。",
+      "plan": {
+        "version": 1,
+        "rawText": "最近30天修改的 PDF，包含「社区项目」，寻找与遮雨入口有关的内容。",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": ["tag-community"],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1790121600000,
+            "toExclusive": 1792713600001,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "遮雨入口",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "date.modified.rolling"
+          },
+          {
+            "start": 9,
+            "end": 12,
+            "rule": "kind"
+          },
+          {
+            "start": 13,
+            "end": 21,
+            "rule": "tag.include"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "plain",
+      "split": "development",
+      "text": "遮雨入口",
+      "plan": {
+        "version": 1,
+        "rawText": "遮雨入口",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "遮雨入口",
+        "interpretedSpans": [],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "kind-only",
+      "split": "holdout",
+      "text": "PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 3,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "kind-content",
+      "split": "development",
+      "text": "PDF，寻找遮雨入口",
+      "plan": {
+        "version": 1,
+        "rawText": "PDF，寻找遮雨入口",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "遮雨入口",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 3,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "kinds-or",
+      "split": "development",
+      "text": "PDF 和 图片",
+      "plan": {
+        "version": 1,
+        "rawText": "PDF 和 图片",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf", "image"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 3,
+            "rule": "kind"
+          },
+          {
+            "start": 6,
+            "end": 8,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "starred",
+      "split": "holdout",
+      "text": "我的收藏，寻找雨棚",
+      "plan": {
+        "version": 1,
+        "rawText": "我的收藏，寻找雨棚",
+        "constraints": {
+          "scope": "starred",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "雨棚",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 4,
+            "rule": "scope"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "inbox-days",
+      "split": "development",
+      "text": "待整理，最近7天的文本，雨棚",
+      "plan": {
+        "version": 1,
+        "rawText": "待整理，最近7天的文本，雨棚",
+        "constraints": {
+          "scope": "inbox",
+          "kinds": ["text"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1792108800000,
+            "toExclusive": 1792713600001,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "雨棚",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 3,
+            "rule": "scope"
+          },
+          {
+            "start": 4,
+            "end": 9,
+            "rule": "date.modified.rolling"
+          },
+          {
+            "start": 9,
+            "end": 11,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "missing",
+      "split": "development",
+      "text": "需要关注，PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "需要关注，PDF",
+        "constraints": {
+          "scope": "unavailable",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 4,
+            "rule": "scope"
+          },
+          {
+            "start": 5,
+            "end": 8,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "include",
+      "split": "holdout",
+      "text": "包含「社区项目」",
+      "plan": {
+        "version": 1,
+        "rawText": "包含「社区项目」",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": ["tag-community"],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "tag.include"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "exclude",
+      "split": "development",
+      "text": "排除「已完成」",
+      "plan": {
+        "version": 1,
+        "rawText": "排除「已完成」",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": ["tag-done"],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 7,
+            "rule": "tag.exclude"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "alias",
+      "split": "development",
+      "text": "包含「社区工程」，入口",
+      "plan": {
+        "version": 1,
+        "rawText": "包含「社区工程」，入口",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": ["tag-community"],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "入口",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "tag.include"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "protected",
+      "split": "holdout",
+      "text": "包含「PDF」，入口",
+      "plan": {
+        "version": 1,
+        "rawText": "包含「PDF」，入口",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": ["tag-pdf"],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "入口",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 7,
+            "rule": "tag.include"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "unknown",
+      "split": "development",
+      "text": "包含「不存在」，入口",
+      "plan": {
+        "version": 1,
+        "rawText": "包含「不存在」，入口",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "入口",
+        "interpretedSpans": [],
+        "unresolved": [
+          {
+            "text": "包含「不存在」",
+            "reason": "unknown_tag"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "unclosed",
+      "split": "development",
+      "text": "包含「社区项目",
+      "plan": {
+        "version": 1,
+        "rawText": "包含「社区项目",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [],
+        "unresolved": [
+          {
+            "text": "包含「社区项目",
+            "reason": "unclosed_quote"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "negative-visual",
+      "split": "holdout",
+      "text": "PDF，不要红色",
+      "plan": {
+        "version": 1,
+        "rawText": "PDF，不要红色",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 3,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [
+          {
+            "text": "不要红色",
+            "reason": "negation_unsupported"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "negative-type",
+      "split": "development",
+      "text": "不是图片",
+      "plan": {
+        "version": 1,
+        "rawText": "不是图片",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [],
+        "unresolved": [
+          {
+            "text": "不是图片",
+            "reason": "negation_unsupported"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "viewed",
+      "split": "development",
+      "text": "最近7天看过的 PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "最近7天看过的 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [],
+        "unresolved": [
+          {
+            "text": "最近7天看过的 PDF",
+            "reason": "experience_or_added_unsupported"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "added",
+      "split": "holdout",
+      "text": "最近30天加入的 PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "最近30天加入的 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [],
+        "unresolved": [
+          {
+            "text": "最近30天加入的 PDF",
+            "reason": "experience_or_added_unsupported"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "today",
+      "split": "development",
+      "text": "今天修改的 PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "今天修改的 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [],
+        "unresolved": [
+          {
+            "text": "今天修改的 PDF",
+            "reason": "calendar_date_requires_timezone"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "last-month",
+      "split": "development",
+      "text": "上个月的图片",
+      "plan": {
+        "version": 1,
+        "rawText": "上个月的图片",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [],
+        "unresolved": [
+          {
+            "text": "上个月的图片",
+            "reason": "calendar_date_requires_timezone"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "tag-conflict",
+      "split": "holdout",
+      "text": "包含「社区项目」，排除「社区工程」",
+      "plan": {
+        "version": 1,
+        "rawText": "包含「社区项目」，排除「社区工程」",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": ["tag-community"],
+          "excludeTagIds": ["tag-community"],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "tag.include"
+          },
+          {
+            "start": 9,
+            "end": 17,
+            "rule": "tag.exclude"
+          }
+        ],
+        "unresolved": [
+          {
+            "text": "包含「社区项目」，排除「社区工程」",
+            "reason": "tag_conflict"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "scope-conflict",
+      "split": "development",
+      "text": "收藏，待整理",
+      "plan": {
+        "version": 1,
+        "rawText": "收藏，待整理",
+        "constraints": {
+          "scope": "starred",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 2,
+            "rule": "scope"
+          }
+        ],
+        "unresolved": [
+          {
+            "text": "待整理",
+            "reason": "scope_conflict"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "date-conflict",
+      "split": "development",
+      "text": "最近7天，最近30天",
+      "plan": {
+        "version": 1,
+        "rawText": "最近7天，最近30天",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1792108800000,
+            "toExclusive": 1792713600001,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 4,
+            "rule": "date.modified.rolling"
+          }
+        ],
+        "unresolved": [
+          {
+            "text": "最近30天",
+            "reason": "date_conflict"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "case-fold",
+      "split": "holdout",
+      "text": "pDf，入口",
+      "plan": {
+        "version": 1,
+        "rawText": "pDf，入口",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "入口",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 3,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "word-boundary",
+      "split": "development",
+      "text": "password design",
+      "plan": {
+        "version": 1,
+        "rawText": "password design",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "password design",
+        "interpretedSpans": [],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "pdf-boundary",
+      "split": "development",
+      "text": "pdfjs example",
+      "plan": {
+        "version": 1,
+        "rawText": "pdfjs example",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "pdfjs example",
+        "interpretedSpans": [],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "emoji-offset",
+      "split": "holdout",
+      "text": "😀 PDF，雨棚",
+      "plan": {
+        "version": 1,
+        "rawText": "😀 PDF，雨棚",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "😀 雨棚",
+        "interpretedSpans": [
+          {
+            "start": 3,
+            "end": 6,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "combining-offset",
+      "split": "development",
+      "text": "é PDF，雨棚",
+      "plan": {
+        "version": 1,
+        "rawText": "é PDF，雨棚",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "é 雨棚",
+        "interpretedSpans": [
+          {
+            "start": 3,
+            "end": 6,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "leading-space",
+      "split": "development",
+      "text": "  PDF，入口  ",
+      "plan": {
+        "version": 1,
+        "rawText": "  PDF，入口  ",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "入口",
+        "interpretedSpans": [
+          {
+            "start": 2,
+            "end": 5,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "repeated-tag",
+      "split": "holdout",
+      "text": "「社区项目」和「社区工程」",
+      "plan": {
+        "version": 1,
+        "rawText": "「社区项目」和「社区工程」",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": ["tag-community"],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 6,
+            "rule": "tag.include"
+          },
+          {
+            "start": 7,
+            "end": 13,
+            "rule": "tag.include"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "negative-tag",
+      "split": "development",
+      "text": "不包含「已完成」，入口",
+      "plan": {
+        "version": 1,
+        "rawText": "不包含「已完成」，入口",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": ["tag-done"],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "入口",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "tag.exclude"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "ascii-quotes",
+      "split": "development",
+      "text": "包含\"社区项目\"，入口",
+      "plan": {
+        "version": 1,
+        "rawText": "包含\"社区项目\"，入口",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": ["tag-community"],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "入口",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "tag.include"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "curly-quotes",
+      "split": "holdout",
+      "text": "包含“社区项目”，入口",
+      "plan": {
+        "version": 1,
+        "rawText": "包含“社区项目”，入口",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": ["tag-community"],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "入口",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "tag.include"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "week",
+      "split": "development",
+      "text": "最近一周 PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "最近一周 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1792108800000,
+            "toExclusive": 1792713600001,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 4,
+            "rule": "date.modified.rolling"
+          },
+          {
+            "start": 5,
+            "end": 8,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "rolling-month",
+      "split": "development",
+      "text": "最近一个月 PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "最近一个月 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1790121600000,
+            "toExclusive": 1792713600001,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 5,
+            "rule": "date.modified.rolling"
+          },
+          {
+            "start": 6,
+            "end": 9,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "arbitrary-days",
+      "split": "holdout",
+      "text": "最近14天 PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "最近14天 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1791504000000,
+            "toExclusive": 1792713600001,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 5,
+            "rule": "date.modified.rolling"
+          },
+          {
+            "start": 6,
+            "end": 9,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "zero-days",
+      "split": "development",
+      "text": "最近0天 PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "最近0天 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 5,
+            "end": 8,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [
+          {
+            "text": "最近0天",
+            "reason": "date_range_unsupported"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "huge-days",
+      "split": "development",
+      "text": "最近3651天 PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "最近3651天 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 8,
+            "end": 11,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [
+          {
+            "text": "最近3651天",
+            "reason": "date_range_unsupported"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "empty-command",
+      "split": "holdout",
+      "text": "寻找",
+      "plan": {
+        "version": 1,
+        "rawText": "寻找",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [],
+        "unresolved": [
+          {
+            "text": "寻找",
+            "reason": "empty_query"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "punctuation",
+      "split": "development",
+      "text": "PDF，光影；构图",
+      "plan": {
+        "version": 1,
+        "rawText": "PDF，光影；构图",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "光影 构图",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 3,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "filename",
+      "split": "development",
+      "text": "spec.pdf",
+      "plan": {
+        "version": 1,
+        "rawText": "spec.pdf",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "spec.pdf",
+        "interpretedSpans": [],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "image-description",
+      "split": "holdout",
+      "text": "图片里的雨棚",
+      "plan": {
+        "version": 1,
+        "rawText": "图片里的雨棚",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "图片里的雨棚",
+        "interpretedSpans": [],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "basis-with-space",
+      "split": "development",
+      "text": "最近7天 修改的 PDF",
+      "plan": {
+        "version": 1,
+        "rawText": "最近7天 修改的 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1792108800000,
+            "toExclusive": 1792713600001,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 4,
+            "rule": "date.modified.rolling"
+          },
+          {
+            "start": 5,
+            "end": 8,
+            "rule": "date.basis.modified"
+          },
+          {
+            "start": 9,
+            "end": 12,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "emoji-tag",
+      "split": "development",
+      "text": "包含「😀参考」，雨棚",
+      "plan": {
+        "version": 1,
+        "rawText": "包含「😀参考」，雨棚",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": ["tag-emoji"],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "雨棚",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "tag.include"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "type-overlap",
+      "split": "holdout",
+      "text": "docx 和 xlsx",
+      "plan": {
+        "version": 1,
+        "rawText": "docx 和 xlsx",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["office"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 4,
+            "rule": "kind"
+          },
+          {
+            "start": 7,
+            "end": 11,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "semantic-whitespace",
+      "split": "development",
+      "text": "寻找 无障碍  坡道",
+      "plan": {
+        "version": 1,
+        "rawText": "寻找 无障碍  坡道",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "无障碍 坡道",
+        "interpretedSpans": [],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "exclude-group",
+      "split": "development",
+      "text": "排除「社区项目」和「已完成」",
+      "plan": {
+        "version": 1,
+        "rawText": "排除「社区项目」和「已完成」",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": ["tag-community", "tag-done"],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "tag.exclude"
+          },
+          {
+            "start": 9,
+            "end": 14,
+            "rule": "tag.exclude"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "or-group",
+      "split": "holdout",
+      "text": "包含「社区项目」或「已完成」",
+      "plan": {
+        "version": 1,
+        "rawText": "包含「社区项目」或「已完成」",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": ["tag-community", "tag-done"],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 8,
+            "rule": "tag.include"
+          },
+          {
+            "start": 9,
+            "end": 14,
+            "rule": "tag.include"
+          }
+        ],
+        "unresolved": [
+          {
+            "text": "或",
+            "reason": "tag_logic_unsupported"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "double-negation",
+      "split": "development",
+      "text": "不排除「社区项目」",
+      "plan": {
+        "version": 1,
+        "rawText": "不排除「社区项目」",
+        "constraints": {
+          "scope": "all",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [],
+        "unresolved": [
+          {
+            "text": "不排除「社区项目」",
+            "reason": "negation_unsupported"
+          }
+        ],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    }
+  ]
+}

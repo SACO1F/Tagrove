@@ -1,5 +1,5 @@
 import { t as ui, tf } from "./i18n";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertCircle, LoaderCircle } from "lucide-react";
 import { api, LocalFile, message, ContentLocation } from "./api";
@@ -11,6 +11,7 @@ import {
   useReadingPosition,
 } from "./ReadingState";
 import { displayCell, OfficeCell } from "./office-format";
+import { readerLocation } from "./search/anchors";
 
 type Paragraph = {
   type: "paragraph";
@@ -156,7 +157,7 @@ function WordView({
       aria-label={ui("Word 文档内容")}
     >
       {!data.blocks.length && (
-        <p className="office-empty">{ui("未找到可显示的段落")}</p>
+        <></>
       )}
       <article
         className="office-paper"
@@ -335,7 +336,7 @@ function SheetView({
           ))}
         </div>
       </div>
-      {!data.rows.length && <p className="office-empty">{ui("空工作表")}</p>}
+      {!data.rows.length && <></>}
     </div>
   );
 }
@@ -346,7 +347,7 @@ export function OfficeReader({
   file: LocalFile;
   engine?: string;
 }) {
-  const target = file.contentMatch?.location;
+  const target = useMemo(() => readerLocation(file), [file]);
   const [sheet, setSheet] = useReadingValue("sheet", target?.sheet || 0);
   const [jump, setJump] = useState(0);
   const [data, setData] = useState<Document | Sheet>();
@@ -449,7 +450,7 @@ export function OfficeReader({
         <div className="pdf-message" role="alert">
           <AlertCircle size={24} />
           <span>{error}</span>
-          <small>{ui("可以使用下方按钮打开原文件")}</small>
+          <></>
         </div>
       ) : loading ? (
         <div className="pdf-message" role="status">

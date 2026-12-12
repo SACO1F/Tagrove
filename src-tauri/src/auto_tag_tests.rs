@@ -374,7 +374,8 @@ fn backup_fixture(f: &Fixture, legacy: bool) -> PathBuf {
         .run_to_completion(64, std::time::Duration::from_millis(1), None)
         .unwrap();
     if legacy {
-        target.execute_batch("DROP TABLE tag_aliases; DELETE FROM schema_migrations WHERE version=3; DROP TABLE ai_jobs; ALTER TABLE tags DROP COLUMN created_by; ALTER TABLE file_tags DROP COLUMN source; ALTER TABLE file_tags DROP COLUMN ai_meta; DELETE FROM schema_migrations WHERE version=2; PRAGMA user_version=1;").unwrap();
+        crate::question_matches::drop_schema(&target);
+        target.execute_batch("DROP TABLE questions;DELETE FROM schema_migrations WHERE version=13;DROP TABLE board_operations;DELETE FROM schema_migrations WHERE version=12;DROP TABLE board_edges;DROP TABLE board_nodes;DROP TABLE boards;DELETE FROM schema_migrations WHERE version=11;DROP TABLE operation_compensations;DROP TABLE evidence_operations;DROP TABLE evidence_refs;DELETE FROM schema_migrations WHERE version=10;DROP TABLE memory_events;DROP TABLE memory_ranges;DROP TABLE memory_settings;DELETE FROM schema_migrations WHERE version=9;DROP TABLE index_outbox;DROP TABLE operation_log;DROP TABLE project_files;DROP TABLE projects;DELETE FROM schema_migrations WHERE version=8;DROP TABLE tag_aliases; DELETE FROM schema_migrations WHERE version=3; DROP TABLE ai_jobs; ALTER TABLE tags DROP COLUMN created_by; ALTER TABLE file_tags DROP COLUMN source; ALTER TABLE file_tags DROP COLUMN ai_meta; DELETE FROM schema_migrations WHERE version=2; PRAGMA user_version=1;").unwrap();
     }
     let library_id: String = target
         .query_row("SELECT value FROM library_meta WHERE key='id'", [], |r| {
@@ -393,7 +394,7 @@ fn backup_fixture(f: &Fixture, legacy: bool) -> PathBuf {
         .unwrap();
     drop(target);
     let bytes = fs::read(db).unwrap();
-    let manifest=format!("backup_format = 1\nschema_version = {}\napp_version = '0.2.2'\ncreated_at = 1\nlibrary_id = '{library_id}'\nfile_count = {file_count}\ntag_count = {tag_count}\n",if legacy {1}else{2});
+    let manifest=format!("backup_format = 1\nschema_version = {}\napp_version = '0.2.2'\ncreated_at = 1\nlibrary_id = '{library_id}'\nfile_count = {file_count}\ntag_count = {tag_count}\n",if legacy {1}else{crate::db::CURRENT_SCHEMA_VERSION});
     let path = f.dir.path().join("fixture.sqtagbackup");
     let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
     for (name, data) in [
@@ -831,7 +832,8 @@ fn schema_one_migrates_with_recovery_copy_and_manual_origins() {
     let file = f.add("a.txt", "text", b"a");
     let tag = f.store.create_tag("旧标签").unwrap();
     f.patch(&file.id, vec![tag.id.clone()], vec![]);
-    f.store.conn.execute_batch("DROP TABLE tag_aliases; DELETE FROM schema_migrations WHERE version=3; DROP TABLE ai_jobs; ALTER TABLE tags DROP COLUMN created_by; ALTER TABLE file_tags DROP COLUMN source; ALTER TABLE file_tags DROP COLUMN ai_meta; DELETE FROM schema_migrations WHERE version=2; PRAGMA user_version=1;").unwrap();
+    crate::question_matches::drop_schema(&f.store.conn);
+    f.store.conn.execute_batch("DROP TABLE questions;DELETE FROM schema_migrations WHERE version=13;DROP TABLE board_operations;DELETE FROM schema_migrations WHERE version=12;DROP TABLE board_edges;DROP TABLE board_nodes;DROP TABLE boards;DELETE FROM schema_migrations WHERE version=11;DROP TABLE operation_compensations;DROP TABLE evidence_operations;DROP TABLE evidence_refs;DELETE FROM schema_migrations WHERE version=10;DROP TABLE memory_events;DROP TABLE memory_ranges;DROP TABLE memory_settings;DELETE FROM schema_migrations WHERE version=9;DROP TABLE index_outbox;DROP TABLE operation_log;DROP TABLE project_files;DROP TABLE projects;DELETE FROM schema_migrations WHERE version=8;DROP TABLE tag_aliases; DELETE FROM schema_migrations WHERE version=3; DROP TABLE ai_jobs; ALTER TABLE tags DROP COLUMN created_by; ALTER TABLE file_tags DROP COLUMN source; ALTER TABLE file_tags DROP COLUMN ai_meta; DELETE FROM schema_migrations WHERE version=2; PRAGMA user_version=1;").unwrap();
     let root = f.store.root.clone();
     drop(f.store);
     let store = Store::open(&root).unwrap();
@@ -1119,4 +1121,45 @@ fn folder_labels_are_excluded_from_ai_prompt_parser_and_write_boundary() {
     let (current,token)=f.start(&file.id);
     f.store.apply_ai_checked(&current,token,"fixture",&[(Some(folder.id.clone()),folder.name.clone(),"folder id".into()),(None,folder.name.clone(),"folder name".into()),(Some(normal.id.clone()),normal.name.clone(),"content".into())]).unwrap();
     let after=f.store.file(&file.id).unwrap();assert!(!after.tags.iter().any(|t|t.id==folder.id));assert!(after.tags.iter().any(|t|t.id==normal.id&&t.source=="ai"));
+}
+#[test]
+fn manual_empty_metadata_v7_upgrade_keeps_annotations_and_verified_snapshot() {
+    let d=crate::fsops::TmpDir::new();let root=d.path().join("library");let mut s=Store::open(&root).unwrap();
+    let path=d.path().join("legacy.txt");std::fs::write(&path,"legacy fixture").unwrap();s.add_file_with_ai(&crate::fsops::inspect(&path).unwrap(),false).unwrap();
+    let fid:String=s.conn.query_row("SELECT id FROM files",[],|r|r.get(0)).unwrap();let tag=s.create_tag("手动采集").unwrap();
+    s.conn.execute("INSERT INTO file_tags(file_id,tag_id,source,ai_meta) VALUES(?,?,'manual','')",rusqlite::params![fid,tag.id]).unwrap();
+    s.conn.execute("UPDATE files SET note='保留说明',favorite=1 WHERE id=?",[&fid]).unwrap();
+    crate::question_matches::drop_schema(&s.conn);
+    s.conn.execute_batch("DROP TABLE questions;DELETE FROM schema_migrations WHERE version=13;DROP TABLE board_operations;DELETE FROM schema_migrations WHERE version=12;DROP TABLE board_edges;DROP TABLE board_nodes;DROP TABLE boards;DELETE FROM schema_migrations WHERE version=11;DROP TABLE operation_compensations;DROP TABLE evidence_operations;DROP TABLE evidence_refs;DROP TABLE memory_events;DROP TABLE memory_ranges;DROP TABLE memory_settings;DROP TABLE index_outbox;DROP TABLE operation_log;DROP TABLE project_files;DROP TABLE projects;DELETE FROM schema_migrations WHERE version>=8;PRAGMA user_version=7;").unwrap();
+    drop(s);let s=Store::open(&root).unwrap();let file=s.file(&fid).unwrap();assert_eq!(file.note,"保留说明");assert!(file.favorite);assert!(file.tags.iter().any(|t|t.id==tag.id&&t.source=="manual"));
+    assert_eq!(s.conn.query_row("SELECT ai_meta FROM file_tags WHERE file_id=? AND source='manual'",[&fid],|r|r.get::<_,String>(0)).unwrap(),"{}");
+    let saved=std::fs::read_dir(root.join("backups")).unwrap().map(|e|e.unwrap().path()).find(|p|p.file_name().unwrap().to_string_lossy().starts_with("before-empty-manual-metadata-")).unwrap();
+    let backup=rusqlite::Connection::open(saved).unwrap();assert_eq!(backup.pragma_query_value(None,"user_version",|r|r.get::<_,i64>(0)).unwrap(),7);assert_eq!(backup.query_row("SELECT COUNT(*) FROM file_tags WHERE source='manual' AND ai_meta=''",[],|r|r.get::<_,i64>(0)).unwrap(),1);crate::db::validate_database(&backup).unwrap();
+}
+
+#[test]
+fn metadata_compatibility_does_not_accept_malformed_ai_or_other_manual_json() {
+    let d=crate::fsops::TmpDir::new();let mut s=Store::open(&d.path().join("library")).unwrap();let p=d.path().join("source.txt");std::fs::write(&p,"fixture").unwrap();s.add_file_with_ai(&crate::fsops::inspect(&p).unwrap(),false).unwrap();let fid:String=s.conn.query_row("SELECT id FROM files",[],|r|r.get(0)).unwrap();let t=s.create_tag("标签").unwrap();
+    s.conn.execute("INSERT INTO file_tags(file_id,tag_id,source,ai_meta) VALUES(?,?,'ai','')",rusqlite::params![fid,t.id]).unwrap();
+    assert!(crate::db::validate_database(&s.conn).is_err());assert!(crate::auto_tags::normalize_legacy_manual_metadata(&s.conn,d.path()).is_err() || crate::db::validate_database(&s.conn).is_err());
+    s.conn.execute("UPDATE file_tags SET source='manual',ai_meta='not-json'",[]).unwrap();assert!(crate::db::validate_database(&s.conn).is_err());
+    s.conn.execute("UPDATE file_tags SET source='folder',ai_meta=''",[]).unwrap();assert!(crate::db::validate_database(&s.conn).is_err());
+}
+
+#[test]
+fn legacy_manual_metadata_backup_restores_without_losing_relation() {
+    let d=crate::fsops::TmpDir::new();let mut s=Store::open(&d.path().join("library")).unwrap();let p=d.path().join("source.txt");std::fs::write(&p,"fixture").unwrap();s.add_file_with_ai(&crate::fsops::inspect(&p).unwrap(),false).unwrap();let fid:String=s.conn.query_row("SELECT id FROM files",[],|r|r.get(0)).unwrap();let t=s.create_tag("保留").unwrap();s.conn.execute("INSERT INTO file_tags(file_id,tag_id,source,ai_meta) VALUES(?,?,'manual','')",rusqlite::params![fid,t.id]).unwrap();let backup=d.path().join("legacy.sqtagbackup");s.export_backup(&backup).unwrap();s.conn.execute("DELETE FROM file_tags",[]).unwrap();s.restore_backup(&backup).unwrap();assert!(s.file(&fid).unwrap().tags.iter().any(|v|v.id==t.id));assert_eq!(s.conn.query_row("SELECT ai_meta FROM file_tags WHERE source='manual'",[],|r|r.get::<_,String>(0)).unwrap(),"{}");
+}
+
+#[test]
+fn capture_selected_tag_writes_json_and_remains_idempotent_after_reopen() {
+    let d=crate::fsops::TmpDir::new();let mut s=Store::open(&d.path().join("library")).unwrap();let tag=s.create_tag("采集选择").unwrap();let request=serde_json::json!({"requestId":id(),"kind":"web_page","title":"synthetic","url":"https://example.test/metadata-compat","tagIds":[tag.id]});let first=s.capture(&request).unwrap();let fid=first["id"].as_str().unwrap().to_owned();let version=s.file(&fid).unwrap().version;assert_eq!(s.conn.query_row("SELECT ai_meta FROM file_tags WHERE file_id=? AND source='manual'",[&fid],|r|r.get::<_,String>(0)).unwrap(),"{}");crate::db::validate_database(&s.conn).unwrap();drop(s);let mut s=Store::open(&d.path().join("library")).unwrap();assert_eq!(s.capture(&request).unwrap()["duplicate"],true);assert_eq!(s.file(&fid).unwrap().version,version);s.export_backup(&d.path().join("capture.sqtagbackup")).unwrap();
+}
+
+#[test]
+#[ignore = "Explicit local-copy validation; never point at a live library"]
+fn explicit_local_copy_metadata_compatibility() {
+    let root=std::path::PathBuf::from(std::env::var_os("SHIQIAN_COMPAT_COPY").expect("explicit copy path required"));
+    assert!(root.join(".shiqian-compat-copy").is_file());assert!(root.canonicalize().unwrap().starts_with(std::env::temp_dir().canonicalize().unwrap()));
+    let s=Store::open(&root).unwrap();crate::db::validate_database(&s.conn).unwrap();println!("Local copy opens and validates at schema {}",s.conn.pragma_query_value(None,"user_version",|r|r.get::<_,i64>(0)).unwrap());
 }

@@ -82,7 +82,7 @@ export function FirstRunGuide({
         onClose={() => advance("done")}
       >
         <div className="modal-content first-run">
-          <p className="muted">{ui("四步开始整理，让资料更容易被找到。")}</p>
+          <></>
           <ol className="first-run-steps">
             {instructions.map(({ icon: Icon, title, text }) => (
               <li key={title}>
@@ -97,9 +97,7 @@ export function FirstRunGuide({
             ))}
           </ol>
           <BrowserExtensionGuide library={library} compact />
-          <p className="subtle">
-            {ui("AI 可以稍后在偏好设置中配置；AI 建议标签需要你确认。")}
-          </p>
+          <></>
           <div className="first-run-actions">
             <button className="button primary" onClick={() => advance("done")}>
               {ui("开始使用")}
@@ -120,11 +118,7 @@ export function FirstRunGuide({
       <div className="modal-content first-run">
         {configure ? (
           <>
-            <p className="muted">
-              {ui(
-                "填写服务信息并保存。需要自动识别时，请勾选启用 AI；也可以暂不设置。",
-              )}
-            </p>
+            <></>
             <AutoTagSettings
               folderEnabled={folderEnabled}
               onboarding
@@ -140,20 +134,10 @@ export function FirstRunGuide({
             <span className="first-run-hero">
               <Sparkles size={28} />
             </span>
-            <p>
-              {ui(
-                "让 AI 分析新导入的图片和文档，优先匹配已有标签，并提出待确认的标签建议。",
-              )}
-            </p>
-            <p className="muted">
-              {ui(
-                "启用后，识别内容会发送到你配置的 AI 服务，远程服务可能收费。暂不设置也能使用手工标注、搜索和标签浮窗。",
-              )}
-            </p>
+            <></>
+            <></>
             {aiConfigured && (
-              <p className="subtle">
-                {ui("已检测到 AI 配置，可以保留或调整。")}
-              </p>
+              <></>
             )}
           </>
         )}

@@ -1,6 +1,7 @@
-import { useId, useState, type ReactNode } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import "./settings-sections.css";
+import { ExpandedSettings } from "./SettingsPage";
 
 /** Keep form state mounted while making collapsed controls inaccessible. */
 export function SettingsSection({
@@ -14,9 +15,10 @@ export function SettingsSection({
   className?: string;
   collapsible?: boolean;
 }) {
+  const expandedPage = useContext(ExpandedSettings);
   const [open, setOpen] = useState(false);
   const content = useId();
-  if (!collapsible)
+  if (!collapsible || expandedPage)
     return (
       <section className={className}>
         <h3>{title}</h3>

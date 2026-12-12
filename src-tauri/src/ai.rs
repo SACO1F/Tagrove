@@ -232,7 +232,7 @@ fn office_text(path: &Path) -> Result<String> {
         let entry = archive
             .by_index(i)
             .map_err(|_| err("AI_READ", "无法读取文档内容"))?;
-        let name = entry.name();
+        let name = entry.name().map_err(|_| err("AI_READ", "无法读取文档条目名称"))?.into_owned();
         if !(name == "word/document.xml"
             || name == "xl/sharedStrings.xml"
             || (name.starts_with("xl/worksheets/sheet") && name.ends_with(".xml"))

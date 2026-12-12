@@ -1,0 +1,67 @@
+.ocr-reader-summary {
+  padding: 8px 14px;
+  flex-shrink: 0;
+  font-size: 12px;
+  max-height: 220px;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+.ocr-reader-summary p {
+  margin: 6px 0;
+}
+.ocr-reader-summary summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ocr-lines {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ocr-line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--bg);
+}
+.ocr-line:hover,
+.ocr-line[aria-pressed="true"] {
+  background: var(--hover);
+}
+.ocr-line span {
+  overflow-wrap: anywhere;
+}
+.ocr-line small {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.ocr-hit-region {
+  position: absolute;
+  border: 2px solid var(--accent);
+  outline: 1px solid #111;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.ocr-image-layer {
+  flex-shrink: 0;
+}
+
+.pdf-ocr-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.pdf-ocr-action small {
+  color: var(--muted);
+}
+.pdf-page > .ocr-hit-region {
+  z-index: 4;
+}

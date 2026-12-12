@@ -57,7 +57,7 @@ pub fn apply(conn: &Connection, fid: &str, tags: &[String], queue_ai: bool) -> R
     let result = (|| {
         let mut changed = 0;
         for tid in tags {
-            changed+=conn.execute("INSERT INTO file_tags(file_id,tag_id,source,ai_meta) VALUES(?,?,'manual','') ON CONFLICT(file_id,tag_id) DO UPDATE SET source='manual',ai_meta='' WHERE file_tags.source<>'manual' OR file_tags.ai_meta<>''",params![fid,tid]).map_err(sql_err)?;
+            changed+=conn.execute("INSERT INTO file_tags(file_id,tag_id,source,ai_meta) VALUES(?,?,'manual','{}') ON CONFLICT(file_id,tag_id) DO UPDATE SET source='manual',ai_meta='{}' WHERE file_tags.source<>'manual' OR file_tags.ai_meta<>'{}'",params![fid,tid]).map_err(sql_err)?;
         }
         if changed > 0 {
             conn.execute("UPDATE files SET version=version+1 WHERE id=?", [fid])

@@ -25,6 +25,19 @@
   gap: 7px;
   font-size: calc(12px * var(--ui-font-scale, 1));
 }
+.semantic-date-fields label {
+  min-width: 0;
+}
+.semantic-date-fields .glide-select-trigger {
+  width: 100%;
+  min-width: 0;
+}
+.semantic-date-fields .glide-select-trigger svg {
+  flex-shrink: 0;
+}
+.semantic-date-fields label:last-child {
+  grid-column: 1 / -1;
+}
 .semantic-fields input,
 .semantic-query-label textarea {
   width: 100%;
@@ -200,4 +213,68 @@
 .semantic-queue-row input {
   flex-shrink: 0;
   accent-color: var(--accent);
+}
+
+.semantic-budget {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.semantic-budget dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin: 0;
+}
+.semantic-budget dl > div {
+  min-width: 0;
+}
+.semantic-budget dt {
+  font-size: calc(12px * var(--ui-font-scale, 1));
+  color: var(--muted);
+}
+.semantic-budget dd {
+  margin: 4px 0 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .semantic-budget dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+.semantic-service-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.semantic-service-choice button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.semantic-advanced {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.semantic-advanced summary {
+  cursor: pointer;
+  padding-block: 10px;
+  font-weight: 600;
+}
+.semantic-advanced[open] > .semantic-fields {
+  margin-top: 10px;
+}
+.natural-filter-entry {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.natural-filter-entry span {
+  color: var(--muted);
+  font-size: 12px;
 }

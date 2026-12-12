@@ -1,7 +1,9 @@
+import { Share2 } from "lucide-react";
+import { VisualSearch } from "./VisualSearch";
+import { useMemoryHistory, ViewHistoryNotice } from "./ViewingHistory";
+import { useCloseChoice } from "./DesktopControls";
 import { flushReadingStates } from "./ReadingState";
-import { WebSourceFilters } from "./WebCapture";
-import { dateBoundary, localDateValue } from "./calendar";
-import { DateFilter } from "./DateFilter";
+import { FilterDetails, hasFilterConditions } from "./FilterDetails";
 import { applyAppearance } from "./appearance";
 import { useLanguage } from "./i18n";
 import { t as ui, tf, msg, type UiCopy } from "./i18n";
@@ -38,7 +40,6 @@ import { AiReview } from "./AiReview";
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -60,6 +61,7 @@ import {
   Settings,
   Tags,
   LayoutGrid,
+  Columns3,
   List,
   PanelLeftClose,
   PanelLeftOpen,
@@ -72,22 +74,23 @@ import {
   LoaderCircle,
   Check,
   ArrowDownUp,
+  ArrowDown,
+  ArrowUp,
+  ArrowLeft,
   FolderInput,
   FilePlus2,
-  Minus,
   ArrowUpRight,
   PanelsTopLeft,
   Edit3,
   ClipboardCheck,
+  FolderKanban,
 } from "lucide-react";
 import {
   api,
   tagMatches,
-  tagSearch as searchTagNames,
   message,
   defaultQuery,
   versions,
-  kindNames,
   LocalFile,
   Tag,
   Query,
@@ -113,6 +116,7 @@ import { SidebarResizeHandle, sidebarWidth } from "./SidebarResizeHandle";
 import "./workspace-glass.css";
 import { useTagArrival } from "./microMotion";
 import { NoteDrafts } from "./notes";
+import { ProjectsWorkspace } from "./ProjectsWorkspace";
 
 const scopes = [
   {
@@ -148,6 +152,7 @@ type Confirmation = {
   resolve: (ok: boolean) => void;
 };
 export default function App() {
+  useMemoryHistory();
   useLanguage();
   const [boot, setBoot] = useState<Bootstrap>();
   useEffect(() => {
@@ -162,21 +167,68 @@ export default function App() {
   const [mergeSource, setMergeSource] = useState<Tag>();
   const [aliasSource, setAliasSource] = useState<Tag>();
   const [fatal, setFatal] = useState("");
+  const [workspacePage, setWorkspacePage] = useState<"files" | "projects" | "settings" | "review">("files");
+  const projectsOpen = workspacePage === "projects";
+  const settingsOpen = workspacePage === "settings";
+  const reviewOpen = workspacePage === "review";
+  const [projectCreateRequest, setProjectCreateRequest] = useState(0);
+  const [settingsVisited, setSettingsVisited] = useState(false);
+  const [settingsRequest, setSettingsRequest] = useState({
+    group: "general",
+    sequence: 0,
+  });
+  const projectDraft = useRef(false);
   const [query, setQuery] = useState<Query>(defaultQuery);
   const queryRef = useRef(query);
   queryRef.current = query;
   const [search, setSearch] = useState("");
+  const [naturalFilterText, setNaturalFilterText] = useState("");
+  const [naturalPreview, setNaturalPreview] = useState(false);
+  const [semanticReady, setSemanticReady] = useState(false);
+  const [semanticOn, setSemanticOn] = useState(false);
+  const searchEpoch = useRef(0);
+  useEffect(() => {
+    let alive = true;
+    void api<{ config: { enabled: boolean }; ready: number }>("semantic.status")
+      .then(s => { if (alive) { const ready = s.config.enabled && s.ready > 0; setSemanticReady(ready); if (!ready) setSemanticOn(false); } })
+      .catch(() => { if (alive) { setSemanticReady(false); setSemanticOn(false); } });
+    return () => { alive = false; };
+  }, [settingsOpen, boot?.semanticEnabled]);
+  async function submitSearch() {
+    const epoch = ++searchEpoch.current;
+    try {
+      if (semanticOn && semanticReady && search.trim()) {
+        const text = search;
+        const r = await api<{ query: Query; searchWarning?: string }>("search.execute", { query: { ...queryRef.current, text, searchMode: "unified", semanticSession: "", offset: 0, sort: "relevance" }, retrieval: "supplement" });
+        if (epoch !== searchEpoch.current || searchRef.current?.value !== text) return;
+        setQuery(r.query); if (r.searchWarning) tell(r.searchWarning);
+      } else setQuery(q => ({ ...q, text: search, offset: 0 }));
+    } catch (e) { tell(message(e), true); }
+  }
   const [searchExpanded, setSearchExpanded] = useState(false);
+  const [searchClosing, setSearchClosing] = useState(false);
   const composing = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
+  const filterButton = useRef<HTMLButtonElement>(null);
   const openSearch = useCallback(() => {
+    setWorkspacePage("files");
+    setSearchClosing(false);
     setSearchExpanded(true);
     requestAnimationFrame(() => {
       searchRef.current?.focus();
       searchRef.current?.select();
     });
   }, []);
+  const closeSearch = useCallback(() => {
+    setSearchExpanded(false);
+    setSearchClosing(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+    requestAnimationFrame(() => searchButton.current?.focus());
+  }, []);
+  const toggleSearch = () => {
+    if (workspacePage === "files" && searchExpanded) closeSearch();
+    else openSearch();
+  };
   const [results, setResults] = useState<Results>({
     files: [],
     total: 0,
@@ -208,13 +260,30 @@ export default function App() {
   const [floatingVisible, setFloatingVisible] = useState(false);
   const [columnCapacity, setColumnCapacity] = useState(8);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [tagIndexCollapsed, setTagIndexCollapsed] = useState(false);
+  const [projectDetailId, setProjectDetailId] = useState<string>();
+  const graphPreviewRequest = useRef(0);
   const [sidebarSize, setSidebarSize] = useState(216);
   const [sidebarResizing, setSidebarResizing] = useState(false);
   const settingsWrites = useRef<Promise<void>>(Promise.resolve());
   const [addMenu, setAddMenu] = useState(false);
   const [recursive, setRecursive] = useState(true);
-  const [filters, setFilters] = useState(false);
-  const [tagSearch, setTagSearch] = useState("");
+  const [filterVisibility, setFilterVisibility] = useState<"closed" | "open" | "fading">("closed");
+  const filters = filterVisibility === "open";
+  const filterFading = filterVisibility === "fading";
+  const closeFilters = () => {
+    setFilterVisibility("closed");
+    setNaturalPreview(false);
+    filterButton.current?.focus();
+  };
+  const showFileOverFilters = () => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setNaturalPreview(false);
+      setFilterVisibility("closed");
+    } else {
+      setFilterVisibility("fading");
+    }
+  };
   const [modal, setModal] = useState("");
   const [guideRequest, setGuideRequest] = useState(0);
   const [exportTag, setExportTag] = useState<Tag>();
@@ -234,6 +303,12 @@ export default function App() {
     undefined,
   );
   const initialized = useRef(false);
+  const {
+    choose: chooseClose,
+    forceExit: forceCloseChoice,
+    dialog: closeDialog,
+  } = useCloseChoice();
+  const trayExitRequested = useRef(false);
   const closeAllowed = useRef(false);
   const closeInProgress = useRef(false);
   const recursiveRef = useRef(recursive);
@@ -254,9 +329,6 @@ export default function App() {
   const inspectorFiles = selectedFiles.length
     ? selectedFiles
     : lastInspected.current;
-  useLayoutEffect(() => {
-    window.dispatchEvent(new Event("shiqian-continuous-layout"));
-  }, [inspectorVisible]);
   const tell = useCallback(
     (text: UiCopy, error = false, undoId?: string) =>
       setToasts((old) =>
@@ -454,6 +526,7 @@ export default function App() {
               : 3,
           );
           setSidebarCollapsed(b.settings.sidebarCollapsed === true);
+          setTagIndexCollapsed(b.settings.tagIndexCollapsed === true);
           setSidebarSize(sidebarWidth(b.settings.sidebarWidth));
           drafts.current = new NoteDrafts(b.dataPath);
           drafts.current.onChange = () => redraw((x) => x + 1);
@@ -604,6 +677,18 @@ export default function App() {
     );
     const win = getCurrentWebviewWindow();
     unlisteners.push(
+      listen("desktop-exit-requested", () => {
+        if (forceCloseChoice()) return;
+        trayExitRequested.current = true;
+        void win.close().catch((e) => tell(message(e), true));
+      }),
+    );
+    unlisteners.push(
+      listen<string>("desktop-error", ({ payload }) =>
+        tell(message(payload), true),
+      ),
+    );
+    unlisteners.push(
       win.onDragDropEvent((e) => {
         if (e.payload.type === "enter" || e.payload.type === "over")
           setDragging(true);
@@ -621,6 +706,32 @@ export default function App() {
         if (closeInProgress.current) return;
         closeInProgress.current = true;
         try {
+          const fromTray = trayExitRequested.current;
+          trayExitRequested.current = false;
+          const choice = fromTray ? "exit" : await chooseClose();
+          if (choice === "cancel") return;
+          if (choice === "background") {
+            try {
+              await flush();
+              await settingsWrites.current;
+              await flushReadingStates();
+              await api("desktop.background");
+            } catch (error) {
+              tell(message(error), true);
+            }
+            return;
+          }
+          if (
+            projectDraft.current &&
+            !(await ask(
+              msg("项目草稿尚未保存"),
+              msg(
+                "关闭将放弃未保存的项目名称、目标或用途。请先保存，或明确放弃草稿。",
+              ),
+              msg("放弃并关闭"),
+            ))
+          )
+            return;
           if (documentsSaving()) {
             tell(msg("正在保存正文，请稍后关闭"));
             return;
@@ -698,7 +809,16 @@ export default function App() {
       clearTimeout(timer);
       for (const p of unlisteners) p.then((fn) => fn());
     };
-  }, [refresh, run, startImport, tell, flush, ask]);
+  }, [
+    refresh,
+    run,
+    startImport,
+    tell,
+    flush,
+    ask,
+    chooseClose,
+    forceCloseChoice,
+  ]);
   useEffect(() => {
     if (!job || job.done) return;
     const timer = setInterval(
@@ -839,15 +959,14 @@ export default function App() {
       });
       if (paths) await startImport(Array.isArray(paths) ? paths : [paths]);
     });
-  const chooseDirectory = () =>
+  const chooseDirectory = (onPick: (directory: string) => void) =>
     run(async () => {
       const path = await open({
         directory: true,
         multiple: false,
         title: ui("选择筛选目录"),
       });
-      if (typeof path === "string")
-        setQuery((q) => ({ ...q, directory: path }));
+      if (typeof path === "string") onPick(path);
     });
   const relink = () => {
     if (!single) return;
@@ -904,6 +1023,19 @@ export default function App() {
       })
       .catch((error) => tell(msg("偏好保存失败：{0}", message(error)), true));
   };
+  function openSettings(group = "general") {
+    void flush()
+      .then(() => {
+        setModal("");
+        setSettingsRequest((r) => ({ group, sequence: r.sequence + 1 }));
+        setSettingsVisited(true);
+        setWorkspacePage("settings");
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLElement>(".settings-page h1")?.focus(),
+        );
+      })
+      .catch((e) => tell(message(e), true));
+  }
   const changeColumns = (columns: number) => {
     galleryLayoutCapture.current?.();
     setGalleryColumns(columns);
@@ -984,13 +1116,22 @@ export default function App() {
           : 3,
       );
       setSidebarCollapsed(b.settings.sidebarCollapsed === true);
+          setTagIndexCollapsed(b.settings.tagIndexCollapsed === true);
       setSidebarSize(sidebarWidth(b.settings.sidebarWidth));
       await fetchFiles(defaultQuery());
       tell(msg("恢复完成。恢复前的标注已保存在 {0}", restored.recoveryBackup));
       await api("refresh");
     });
   const select = (f: LocalFile, e: React.MouseEvent) => {
+    if (!inspectorVisible || (selected.length === 1 && selected[0] === f.id))
+      galleryLayoutCapture.current?.();
     void flush().catch((error) => tell(message(error), true));
+    if (filters && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      anchor.current = f.id;
+      setSelected([f.id]);
+      showFileOverFilters();
+      return;
+    }
     setSelected((old) => {
       if (e.shiftKey && anchor.current) {
         const a = results.files.findIndex((x) => x.id === anchor.current),
@@ -1061,38 +1202,18 @@ export default function App() {
         if (token === request.current) loadLock.current = false;
       }
     });
-  const tagFilter = (id: string, exclude = false) =>
-    setQuery((q) => {
-      const field = exclude ? "exclude" : "include",
-        other = exclude ? "include" : "exclude";
-      return {
-        ...q,
-        [field]: q[field].includes(id)
-          ? q[field].filter((x) => x !== id)
-          : [...q[field], id],
-        [other]: q[other].filter((x) => x !== id),
-      };
-    });
   const resetFilters = () => {
     setSearch("");
     setQuery((q) => ({ ...defaultQuery(), scope: q.scope }));
   };
-  const selectSidebarTag = (id: string) =>
+  const selectSidebarTag = (id: string) => {
+    setWorkspacePage("files");
     setQuery((q) => ({
       ...q,
       include: q.include.length === 1 && q.include[0] === id ? [] : [id],
       exclude: [],
     }));
-  const filterCount =
-    Number(!!query.sourceHost) +
-    Number(!!query.captureKind) +
-    (query.searchScope && query.searchScope !== "all" ? 1 : 0) +
-    query.include.length +
-    query.exclude.length +
-    query.kinds.length +
-    Number(!!query.status) +
-    Number(!!query.directory) +
-    Number(!!query.from || !!query.to);
+  };
   const reloadNote = () =>
     run(async () => {
       if (!single) return;
@@ -1131,10 +1252,15 @@ export default function App() {
         transferMode
       )
         return;
+      if (
+        workspacePage !== "files" &&
+        !((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f")
+      )
+        return;
       const inFiles = !!target.closest(".file-area");
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
         e.preventDefault();
-        openSearch();
+        if (!e.repeat) toggleSearch();
         return;
       }
       if (typing) return;
@@ -1155,7 +1281,8 @@ export default function App() {
       if (e.key === "Escape") {
         setSelected([]);
         setAddMenu(false);
-        setFilters(false);
+        setFilterVisibility("closed");
+        setNaturalPreview(false);
       }
       if (e.key === " " && single && inFiles) {
         e.preventDefault();
@@ -1169,6 +1296,8 @@ export default function App() {
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
   }, [
+    workspacePage,
+    searchExpanded,
     boot,
     busy,
     results,
@@ -1202,1038 +1331,24 @@ export default function App() {
         <div className="startup">
           <img src="/icon.png" alt={ui("拾签")} />
           <LoaderCircle className="spin" />
-          <p>{ui("正在打开你的文件工作台…")}</p>
+          <></>
         </div>
       </StartupWindow>
     );
-  return (
-    <div
-      className={`app-shell ${sidebarCollapsed ? "sidebar-is-collapsed" : ""} ${sidebarResizing ? "sidebar-is-resizing" : ""} ${view === "grid" ? "gallery-mode" : ""}`}
-      style={{ "--sidebar-width": `${sidebarSize}px` } as CSSProperties}
-      data-busy={busy}
-    >
-      <TagDropFeedback
-        tags={boot.tags}
-        tiltEnabled={boot.settings.tagDropTilt !== false}
-        run={run}
-        onNotify={tell}
-      />
-      <FirstRunGuide
-        library={boot.dataPath}
-        folderEnabled={boot.settings.folderAutoTagging !== false}
-        aiConfigured={!!(boot.settings.ai?.endpoint && boot.settings.ai?.model)}
-        helpRequest={guideRequest}
-        onNotice={(text) => tell(text, true)}
-      />
-      <header className="topbar app-topbar">
-        <div className="top-leading-actions">
-          <button
-            className="icon-button"
-            data-tooltip={
-              boot.undoLabel
-                ? tf("撤销：{0}", boot.undoLabel)
-                : ui("没有可撤销的操作")
-            }
-            aria-label={ui("撤销上一步")}
-            disabled={!boot.undoLabel || busy}
-            onClick={undo}
-          >
-            <Undo2 size={17} />
-          </button>
-          <button
-            className="icon-button"
-            aria-label={ui("刷新文件状态")}
-            data-tooltip={ui("重新检查原文件状态")}
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                clearPreviews();
-                await api("refresh");
-              }, ui("正在检查文件位置与状态"))
-            }
-          >
-            <RefreshCw size={16} />
-          </button>
-          <button
-            className="icon-button sidebar-toggle"
-            aria-label={
-              sidebarCollapsed ? ui("展开左侧菜单") : ui("收拢左侧菜单")
-            }
-            data-tooltip={
-              sidebarCollapsed ? ui("展开左侧菜单") : ui("收拢左侧菜单")
-            }
-            aria-expanded={!sidebarCollapsed}
-            aria-controls="workspace-sidebar"
-            onClick={toggleSidebar}
-          >
-            {sidebarCollapsed ? (
-              <PanelLeftOpen size={19} />
-            ) : (
-              <PanelLeftClose size={19} />
-            )}
-          </button>
-        </div>
-        <div
-          className="window-drag-region"
-          aria-label={ui("拖动窗口")}
-          onMouseDown={(event) => {
-            if (event.button === 0 && event.detail === 1)
-              void getCurrentWebviewWindow()
-                .startDragging()
-                .catch((error) => tell(message(error), true));
-          }}
-          onDoubleClick={() =>
-            void getCurrentWebviewWindow()
-              .toggleMaximize()
-              .catch((error) => tell(message(error), true))
-          }
-        >
-          <span className="local-badge">
-            <span /> {ui("本地资料库")}
-          </span>
-        </div>
-        <WindowControls onError={(text) => tell(text, true)} />
-      </header>
-      <aside
-        className="sidebar"
-        id="workspace-sidebar"
-        aria-label={ui("工作台导航")}
-      >
-        <SidebarResizeHandle
-          width={sidebarSize}
-          collapsed={sidebarCollapsed}
-          onResizing={(active) => {
-            window.dispatchEvent(new Event("shiqian-continuous-layout"));
-            setSidebarResizing(active);
-          }}
-          onChange={({ width, collapsed }) => {
-            window.dispatchEvent(new Event("shiqian-continuous-layout"));
-            setSidebarSize(width);
-            setSidebarCollapsed(collapsed);
-          }}
-          onCommit={({ width, collapsed }) => {
-            setSetting("sidebarWidth", width);
-            setSetting("sidebarCollapsed", collapsed);
-          }}
-        />
-        <div className="brand">
-          <img src="/icon.png" alt="" />
-          <div>
-            <strong>{ui("拾签")}</strong>
-          </div>
-        </div>
-        <nav className="main-nav">
-          {scopes.map((s) => {
-            const Icon = s.icon;
-            return (
-              <button
-                key={s.id}
-                aria-label={ui(s.name)}
-                data-tooltip={sidebarCollapsed ? ui(s.name) : undefined}
-                className={query.scope === s.id ? "active" : ""}
-                onClick={() => {
-                  void flush().catch((e) => tell(message(e), true));
-                  setSearch("");
-                  setQuery({ ...defaultQuery(), scope: s.id });
-                }}
-              >
-                <Icon size={18} />
-                <span>{ui(s.name)}</span>
-                <small>{boot.counts[s.id] || 0}</small>
-              </button>
-            );
-          })}
-        </nav>
-        <div className="sidebar-index">
-          <div className="sidebar-index-nav main-nav">
-            <button
-              className={
-                modal === "tags" || query.include.length > 0 ? "active" : ""
-              }
-              aria-label={
-                sidebarCollapsed ? ui("展开标签索引") : ui("标签索引")
-              }
-              data-tooltip={
-                sidebarCollapsed ? ui("展开标签索引") : ui("管理标签")
-              }
-              onClick={() => {
-                if (sidebarCollapsed) toggleSidebar();
-                else {
-                  setEditingTag(undefined);
-                  setModal("tags");
-                }
-              }}
-            >
-              <Tags size={18} />
-              <span>{ui("标签索引")}</span>
-            </button>
-            <button
-              className="sidebar-index-gear icon-button"
-              inert={sidebarCollapsed}
-              aria-hidden={sidebarCollapsed}
-              aria-label={ui("管理标签")}
-              data-tooltip={ui("管理标签")}
-              aria-haspopup="dialog"
-              onClick={() => {
-                setEditingTag(undefined);
-                setModal("tags");
-              }}
-            >
-              <Settings size={15} />
-            </button>
-          </div>
-          <div
-            className="sidebar-index-content"
-            inert={sidebarCollapsed}
-            aria-hidden={sidebarCollapsed}
-          >
-            <div className="sidebar-tags" ref={sidebarTagsMotion}>
-              {boot.tags.length ? (
-                [
-                  { name: ui("文件夹"), label: ui("文件夹标签"), folder: true },
-                  { name: ui("标签"), label: ui("普通标签"), folder: false },
-                ].map((group) => {
-                  const tags = boot.tags.filter(
-                    (t) => (t.createdBy === "folder") === group.folder,
-                  );
-                  return (
-                    tags.length > 0 && (
-                      <section
-                        className="sidebar-tag-group"
-                        data-tag-kind={group.folder ? "folder" : "regular"}
-                        key={group.label}
-                        aria-label={ui(group.label)}
-                      >
-                        <div className="sidebar-tag-group-title">
-                          <span>{ui(group.name)}</span>
-                          <small>{tags.length}</small>
-                        </div>
-                        {group.folder
-                          ? tags.map((t) => (
-                              <div
-                                className="sidebar-tag-row"
-                                key={t.id}
-                                data-motion-tag={t.id}
-                              >
-                                <button
-                                  className={`sidebar-tag-filter ${query.include.includes(t.id) ? "active" : ""}`}
-                                  onClick={() => selectSidebarTag(t.id)}
-                                  aria-pressed={query.include.includes(t.id)}
-                                  data-tooltip={t.name}
-                                >
-                                  {group.folder ? (
-                                    <FolderOpen size={13} />
-                                  ) : (
-                                    <span className="tag-dot" />
-                                  )}
-                                  <span>{t.name}</span>
-                                  <small>{t.count}</small>
-                                </button>
-                                <button
-                                  className="icon-button sidebar-tag-edit"
-                                  aria-label={tf("编辑标签{0}", t.name)}
-                                  data-tooltip={ui("重命名标签")}
-                                  onClick={() => {
-                                    setEditingTag(t);
-                                    setModal("tags");
-                                  }}
-                                >
-                                  <Edit3 size={13} />
-                                </button>
-                              </div>
-                            ))
-                          : groupedTags(
-                              tags,
-                              boot.settings.tagGroups ?? emptyGroups,
-                            ).map((category) => (
-                              <TagBranch
-                                key={category.id}
-                                id={category.id}
-                                name={
-                                  category.id
-                                    ? category.name
-                                    : ui(category.name)
-                                }
-                                count={category.tags.length}
-                                closed={(
-                                  boot.settings.tagGroupsCollapsedMain ?? []
-                                ).includes(category.id)}
-                                onToggle={() => {
-                                  const old =
-                                    boot.settings.tagGroupsCollapsedMain ?? [];
-                                  setSetting(
-                                    "tagGroupsCollapsedMain",
-                                    old.includes(category.id)
-                                      ? old.filter((id) => id !== category.id)
-                                      : [...old, category.id],
-                                  );
-                                }}
-                              >
-                                {category.tags.map((t) => (
-                                  <div
-                                    className="sidebar-tag-row"
-                                    key={t.id}
-                                    data-motion-tag={t.id}
-                                  >
-                                    <button
-                                      className={`sidebar-tag-filter ${query.include.includes(t.id) ? "active" : ""}`}
-                                      onClick={() => selectSidebarTag(t.id)}
-                                      aria-pressed={query.include.includes(
-                                        t.id,
-                                      )}
-                                      data-tooltip={t.name}
-                                    >
-                                      {group.folder ? (
-                                        <FolderOpen size={13} />
-                                      ) : (
-                                        <span className="tag-dot" />
-                                      )}
-                                      <span>{t.name}</span>
-                                      <small>{t.count}</small>
-                                    </button>
-                                    <button
-                                      className="icon-button sidebar-tag-edit"
-                                      aria-label={tf("编辑标签{0}", t.name)}
-                                      data-tooltip={ui("重命名标签")}
-                                      onClick={() => {
-                                        setEditingTag(t);
-                                        setModal("tags");
-                                      }}
-                                    >
-                                      <Edit3 size={13} />
-                                    </button>
-                                  </div>
-                                ))}
-                              </TagBranch>
-                            ))}
-                      </section>
-                    )
-                  );
-                })
-              ) : (
-                <p>{ui("暂无标签")}</p>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="sidebar-bottom">
-          <button
-            aria-label={ui("AI 建议审核")}
-            data-tooltip={sidebarCollapsed ? ui("AI 建议审核") : undefined}
-            onClick={() => setModal("ai-review")}
-          >
-            <ClipboardCheck size={17} />
-            <span>{ui("AI 建议审核")}</span>
-          </button>
-          <button
-            className="floating-launch"
-            aria-pressed={floatingVisible}
-            aria-label={ui("标签浮窗")}
-            data-tooltip={sidebarCollapsed ? ui("标签浮窗") : undefined}
-            onClick={() => void run(() => api("floating.open"))}
-          >
-            <PanelsTopLeft size={17} />
-            <span>{ui("标签浮窗")}</span>
-          </button>
-          <button
-            onClick={() => setModal("settings")}
-            aria-label={ui("偏好设置")}
-            data-tooltip={sidebarCollapsed ? ui("偏好设置") : undefined}
-          >
-            <Settings size={17} />
-            <span>{ui("偏好设置")}</span>
-            <small>v{boot.version}</small>
-          </button>
-        </div>
-      </aside>
-      <main className="workspace">
-        <div className="workspace-split">
-          <WorkspaceFileColumn>
-            <section className="page-heading">
-              <div className="page-title-group">
-                <h1>
-                  {ui(currentScope.name)}
-                  <span>{results.total}</span>
-                </h1>
-                <div
-                  className={`heading-search ${searchExpanded ? "is-open" : ""}`}
-                >
-                  <button
-                    ref={searchButton}
-                    className={`icon-button search-toggle ${search ? "has-query" : ""}`}
-                    aria-label={
-                      searchExpanded ? ui("收起搜索栏") : ui("展开搜索栏")
-                    }
-                    data-tooltip={
-                      searchExpanded
-                        ? ui("收起搜索栏")
-                        : ui("搜索文件 · Ctrl F")
-                    }
-                    aria-expanded={searchExpanded}
-                    aria-controls="workspace-search"
-                    onClick={() =>
-                      searchExpanded ? setSearchExpanded(false) : openSearch()
-                    }
-                  >
-                    <Search size={19} />
-                  </button>
-                  <div
-                    id="workspace-search"
-                    className="search-reveal"
-                    inert={!searchExpanded}
-                    aria-hidden={!searchExpanded}
-                  >
-                    <div className="search-box unified-search-box">
-                      <input
-                        ref={searchRef}
-                        aria-label={ui("搜索文件")}
-                        value={search}
-                        onCompositionStart={() => {
-                          composing.current = true;
-                        }}
-                        onCompositionEnd={(e) => {
-                          composing.current = false;
-                          const text = e.currentTarget.value;
-                          setSearch(text);
-                          setQuery((q) => ({
-                            ...q,
-                            text,
-                            ...(q.semanticSession
-                              ? {
-                                  searchMode: "unified" as const,
-                                  semanticSession: "",
-                                }
-                              : {}),
-                          }));
-                        }}
-                        onChange={(e) => {
-                          const text = e.target.value;
-                          setSearch(text);
-                          if (queryRef.current.semanticSession)
-                            setQuery((q) => ({
-                              ...q,
-                              text,
-                              searchMode: "unified",
-                              semanticSession: "",
-                              offset: 0,
-                            }));
-                          // Empty input must clear the query immediately, before the typing debounce.
-                          if (!text.trim() && !composing.current)
-                            setQuery((q) => ({
-                              ...q,
-                              text,
-                              ...(q.semanticSession
-                                ? {
-                                    searchMode: "unified" as const,
-                                    semanticSession: "",
-                                  }
-                                : {}),
-                            }));
-                        }}
-                        onKeyDown={(e) => {
-                          if (
-                            e.key === "Escape" &&
-                            !e.nativeEvent.isComposing
-                          ) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setSearchExpanded(false);
-                            searchButton.current?.focus();
-                          }
-                        }}
-                        maxLength={256}
-                        placeholder={ui("搜索名称、标签、备注或文件正文…")}
-                      />
-                      {search && (
-                        <button
-                          className="icon-button"
-                          aria-label={ui("清空搜索")}
-                          onClick={() => {
-                            setSearch("");
-                            setQuery((q) => ({
-                              ...q,
-                              text: "",
-                              ...(q.semanticSession
-                                ? {
-                                    searchMode: "unified" as const,
-                                    semanticSession: "",
-                                  }
-                                : {}),
-                            }));
-                            setResults((r) => ({
-                              ...r,
-                              files: r.files.map((f) =>
-                                f.contentMatch
-                                  ? { ...f, contentMatch: undefined }
-                                  : f,
-                              ),
-                            }));
-                            searchRef.current?.focus();
-                          }}
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
-                      {boot.semanticEnabled && (
-                        <button
-                          className="search-supplement"
-                          aria-label={ui("智能补充")}
-                          disabled={query.searchScope === "name"}
-                          data-tooltip={ui(
-                            "智能补充 · 明确发送查询，或预览自然语言筛选",
-                          )}
-                          onClick={() => setModal("semantic")}
-                        >
-                          <Sparkles size={14} />
-                          <span>{ui("智能补充")}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="add-wrapper">
-                <button
-                  className="button primary add-button"
-                  aria-label={ui("加入文件")}
-                  data-tooltip={ui("加入文件")}
-                  onClick={() => setAddMenu((x) => !x)}
-                  disabled={busy || (!!job && !job.done)}
-                >
-                  <Plus size={17} />
-                  {ui("加入文件")}
-                  <ChevronDown size={14} />
-                </button>
-                {addMenu && (
-                  <>
-                    <div
-                      className="menu-dismiss"
-                      onClick={() => setAddMenu(false)}
-                    />
-                    <div className="add-menu">
-                      <button onClick={() => chooseImport()}>
-                        <FilePlus2 size={16} />
-                        {ui("选择文件")}
-                      </button>
-                      <button onClick={() => chooseImport(true)}>
-                        <FolderInput size={16} />
-                        {ui("选择文件夹")}
-                      </button>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={recursive}
-                          onChange={(e) => setRecursive(e.target.checked)}
-                        />
-                        {ui("包含子文件夹")}
-                      </label>
-                    </div>
-                  </>
-                )}
-              </div>
-            </section>
-            <section className="toolbar">
-              <button
-                className={`button filter-button ${filters || filterCount ? "engaged" : ""}`}
-                aria-expanded={filters}
-                aria-controls="workspace-filters"
-                onClick={() => setFilters((v) => !v)}
-              >
-                <SlidersHorizontal size={15} />
-                {ui("筛选")}
-                {filterCount > 0 && <span>{filterCount}</span>}
-              </button>
-              <div className="toolbar-collections">
-                <CollectionsBar
-                  collections={boot.settings.savedCollections ?? []}
-                  query={{ ...query, text: search }}
-                  tags={boot.tags}
-                  showSave={
-                    filters &&
-                    query.searchMode !== "semantic" &&
-                    !query.semanticSession
-                  }
-                  onApply={(q, editConditions) => {
-                    if (editConditions) setFilters(true);
-                    setSearch(q.text);
-                    setSearchExpanded(!!q.text);
-                    setQuery({
-                      ...q,
-                      searchMode: "unified",
-                      semanticSession: "",
-                    });
-                  }}
-                  onChanged={reload}
-                />
-              </div>
-              <div
-                className="view-controls"
-                data-view={view}
-                role="group"
-                aria-label={ui("文件布局")}
-              >
-                <WarmTooltip text={ui("瀑布流视图")}>
-                  <button
-                    className="icon-button"
-                    aria-label={ui("瀑布流视图")}
-                    aria-pressed={view === "grid"}
-                    onClick={() => {
-                      const v = { ...views, [query.scope]: "grid" };
-                      setViews(v);
-                      setSetting("views", v);
-                    }}
-                  >
-                    <LayoutGrid size={17} />
-                  </button>
-                </WarmTooltip>
-                <WarmTooltip text={ui("列表视图")}>
-                  <button
-                    className="icon-button"
-                    aria-label={ui("列表视图")}
-                    aria-pressed={view === "list"}
-                    onClick={() => {
-                      const v = { ...views, [query.scope]: "list" };
-                      setViews(v);
-                      setSetting("views", v);
-                    }}
-                  >
-                    <List size={18} />
-                  </button>
-                </WarmTooltip>
-              </div>
-            </section>
-            <div
-              className={`filter-reveal ${filters ? "is-open" : ""}`}
-              id="workspace-filters"
-              inert={!filters}
-              aria-hidden={!filters}
-            >
-              <div className="filter-clip">
-                <section className="filter-panel" aria-label={ui("文件筛选")}>
-                  <WebSourceFilters
-                    query={query}
-                    onChange={(value) =>
-                      setQuery((q) => ({
-                        ...q,
-                        ...value,
-                        offset: 0,
-                        semanticSession: "",
-                      }))
-                    }
-                  />
-                  <div className="filter-line">
-                    <strong>{ui("搜索范围")}</strong>
-                    <GlideSelect
-                      ariaLabel={ui("搜索范围")}
-                      value={query.searchScope || "all"}
-                      onChange={(value) =>
-                        setQuery((q) => ({
-                          ...q,
-                          searchScope: value as "all" | "name" | "body",
-                          semanticSession: "",
-                          offset: 0,
-                        }))
-                      }
-                      options={[
-                        { value: "all", label: ui("名称、标签、备注与正文") },
-                        { value: "name", label: ui("仅文件名") },
-                        { value: "body", label: ui("仅正文") },
-                      ]}
-                    />
-                  </div>
-                  <div className="filter-line">
-                    <strong>{ui("文件类型")}</strong>
-                    <div className="filter-choices">
-                      {Object.entries(kindNames).map(([id, name]) => (
-                        <button
-                          key={id}
-                          aria-pressed={query.kinds.includes(id)}
-                          onClick={() =>
-                            setQuery((q) => ({
-                              ...q,
-                              kinds: q.kinds.includes(id)
-                                ? q.kinds.filter((x) => x !== id)
-                                : [...q.kinds, id],
-                            }))
-                          }
-                        >
-                          {name}
-                        </button>
-                      ))}
-                    </div>
-                    <GlideSelect
-                      ariaLabel={ui("文件状态筛选")}
-                      value={query.status}
-                      onChange={(value) =>
-                        setQuery((q) => ({ ...q, status: value }))
-                      }
-                      options={[
-                        { value: "", label: ui("全部状态") },
-                        { value: "available", label: ui("可用") },
-                        { value: "missing", label: ui("文件缺失") },
-                        { value: "offline", label: ui("存储离线") },
-                        { value: "inaccessible", label: ui("访问异常") },
-                      ]}
-                    />
-                  </div>
-                  <div className="filter-line">
-                    <strong>{ui("标签条件")}</strong>
-                    <GlideSelect
-                      ariaLabel={ui("标签匹配方式")}
-                      value={query.mode}
-                      onChange={(value) =>
-                        setQuery((q) => ({ ...q, mode: value }))
-                      }
-                      options={[
-                        { value: "all", label: ui("满足全部标签") },
-                        { value: "any", label: ui("满足任一标签") },
-                      ]}
-                    />
-                    <input
-                      className="filter-tag-search"
-                      aria-label={ui("查找筛选标签")}
-                      placeholder={ui("查找标签")}
-                      value={tagSearch}
-                      onChange={(e) => setTagSearch(e.target.value)}
-                    />
-                    <small>{ui("点击名称包含，点击 − 排除")}</small>
-                  </div>
-                  <div className="filter-tag-list">
-                    {boot.tags
-                      .filter((t) => searchTagNames(t, tagSearch))
-                      .map((t) => (
-                        <span
-                          key={t.id}
-                          className={`filter-tag ${query.include.includes(t.id) ? "included" : ""} ${query.exclude.includes(t.id) ? "excluded" : ""}`}
-                        >
-                          <button onClick={() => tagFilter(t.id)}>
-                            {query.include.includes(t.id) && (
-                              <Check size={12} />
-                            )}{" "}
-                            {t.name}
-                          </button>
-                          <button
-                            aria-label={tf("排除{0}", t.name)}
-                            onClick={() => tagFilter(t.id, true)}
-                          >
-                            <Minus size={12} />
-                          </button>
-                        </span>
-                      ))}
-                  </div>
-                  <div className="filter-line">
-                    <strong>{ui("修改时间")}</strong>
-                    <DateFilter
-                      aria-label={ui("修改起始日期")}
-                      value={
-                        query.from !== undefined
-                          ? localDateValue(new Date(query.from))
-                          : ""
-                      }
-                      onChange={(value) =>
-                        setQuery((q) => ({
-                          ...q,
-                          from: value ? dateBoundary(value) : undefined,
-                        }))
-                      }
-                    />
-                    <span>{ui("至")}</span>
-                    <DateFilter
-                      aria-label={ui("修改结束日期")}
-                      value={
-                        query.to !== undefined
-                          ? localDateValue(new Date(query.to - 1))
-                          : ""
-                      }
-                      onChange={(value) =>
-                        setQuery((q) => ({
-                          ...q,
-                          to: value ? dateBoundary(value, true) : undefined,
-                        }))
-                      }
-                    />
-                    <button
-                      className="button quiet directory-filter"
-                      onClick={chooseDirectory}
-                      data-tooltip={query.directory}
-                    >
-                      <FolderOpen size={14} />
-                      {query.directory
-                        ? query.directory.split(/[\\/]/).at(-1)
-                        : ui("限定文件夹")}
-                    </button>
-                    {query.directory && (
-                      <>
-                        <button
-                          className="icon-button"
-                          aria-label={ui("清除目录筛选")}
-                          onClick={() =>
-                            setQuery((q) => ({ ...q, directory: "" }))
-                          }
-                        >
-                          <X size={13} />
-                        </button>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={query.recursive}
-                            onChange={(e) =>
-                              setQuery((q) => ({
-                                ...q,
-                                recursive: e.target.checked,
-                              }))
-                            }
-                          />
-                          {ui("包含子目录")}
-                        </label>
-                      </>
-                    )}
-                  </div>
-                </section>
-              </div>
-            </div>
-            {(filterCount > 0 || query.text) && (
-              <div className="active-filters">
-                <span>{ui("正在筛选")}</span>
-                {query.include.map((id) => (
-                  <button key={id} onClick={() => tagFilter(id)}>
-                    #{" "}
-                    {boot.tags.find((t) => t.id === id)?.name ||
-                      ui("已删除标签")}
-                    <X size={11} />
-                  </button>
-                ))}
-                {query.exclude.map((id) => (
-                  <button
-                    key={id}
-                    className="negative"
-                    onClick={() => tagFilter(id, true)}
-                  >
-                    {ui("排除")}
-                    {boot.tags.find((t) => t.id === id)?.name}
-                    <X size={11} />
-                  </button>
-                ))}
-                <button className="reset-filters" onClick={resetFilters}>
-                  {ui("清除条件")}
-                </button>
-              </div>
-            )}
-            <div className="content-meta">
-              <div>
-                <span className="result-count" role="status" aria-live="polite">
-                  <span className="result-count-indicator" aria-hidden="true">
-                    <span className="tiny-dot" />
-                    <LoaderCircle
-                      size={13}
-                      className={`spin ${loading ? "is-loading" : ""}`}
-                    />
-                  </span>
-                  {query.text &&
-                    results.localSearch?.contentEnabled === false && (
-                      <span className="local-search-status">
-                        {ui("正文索引未开启，仅搜索文件信息")}
-                      </span>
-                    )}
-                  {query.searchScope && query.searchScope !== "all" && (
-                    <span className="local-search-status">
-                      {query.searchScope === "name"
-                        ? ui("仅文件名")
-                        : ui("仅正文")}
-                    </span>
-                  )}
-                  {query.semanticSession && (
-                    <span className="local-search-status">
-                      {ui("已含智能补充")}
-                    </span>
-                  )}
-                  <span>
-                    {selected.length
-                      ? tf("已选 {0} 项", selected.length)
-                      : tf("{0} 份资料", results.total)}
-                  </span>
-                </span>
-              </div>
-              {view === "grid" && boot.settings.showColumnControls === true && (
-                <div
-                  className="gallery-controls"
-                  role="group"
-                  aria-label={ui("图片列数")}
-                >
-                  <input
-                    type="range"
-                    aria-label={ui("瀑布流列数")}
-                    aria-valuetext={tf("{0} 列", visibleColumns)}
-                    min={2}
-                    max={columnCapacity}
-                    step={1}
-                    value={visibleColumns}
-                    onChange={(event) =>
-                      changeColumns(Number(event.target.value))
-                    }
-                  />
-                  <output aria-live="polite">
-                    {visibleColumns} {ui("列")}
-                  </output>
-                </div>
-              )}
-              <div className="file-tools">
-                <div className="sort-control">
-                  <ArrowDownUp size={13} />
-                  <GlideSelect
-                    ariaLabel={ui("文件排序")}
-                    value={query.sort}
-                    disabled={query.searchMode === "semantic"}
-                    onChange={(value) =>
-                      setQuery((q) => ({ ...q, sort: value }))
-                    }
-                    options={
-                      query.searchMode === "semantic"
-                        ? [{ value: "relevance", label: ui("语义相关度") }]
-                        : [
-                            { value: "relevance", label: ui("相关度") },
-                            { value: "added", label: ui("加入时间") },
-                            { value: "modified", label: ui("修改时间") },
-                            { value: "name", label: ui("名称") },
-                            { value: "size", label: ui("文件大小") },
-                          ]
-                    }
-                  />
-                  <button
-                    aria-label={ui("切换排序方向")}
-                    disabled={
-                      query.searchMode === "semantic" ||
-                      query.sort === "relevance"
-                    }
-                    onClick={() =>
-                      setQuery((q) => ({
-                        ...q,
-                        direction: q.direction === "asc" ? "desc" : "asc",
-                      }))
-                    }
-                  >
-                    {query.searchMode === "semantic" ||
-                    query.sort === "relevance"
-                      ? ui("相关度")
-                      : query.direction === "asc"
-                        ? ui("升序")
-                        : ui("降序")}
-                  </button>
-                </div>
-                <div className="selection-actions">
-                  <WarmTooltip
-                    text={
-                      selectedFiles.length > 0 &&
-                      selectedFiles.every((f) => f.favorite)
-                        ? ui("取消收藏")
-                        : ui("收藏")
-                    }
-                  >
-                    <button
-                      aria-label={
-                        selectedFiles.length > 0 &&
-                        selectedFiles.every((f) => f.favorite)
-                          ? ui("取消收藏")
-                          : ui("收藏")
-                      }
-                      disabled={busy || selected.length === 0}
-                      onClick={() =>
-                        run(() =>
-                          updateFiles("files.favorite", {
-                            value: !selectedFiles.every((f) => f.favorite),
-                          }),
-                        )
-                      }
-                    >
-                      <Star
-                        size={16}
-                        fill={
-                          selectedFiles.length > 0 &&
-                          selectedFiles.every((f) => f.favorite)
-                            ? "currentColor"
-                            : "none"
-                        }
-                      />
-                    </button>
-                  </WarmTooltip>
-                  <WarmTooltip text={ui("导出资料包")}>
-                    <button
-                      aria-label={ui("导出资料包")}
-                      disabled={busy || selected.length === 0}
-                      onClick={() => {
-                        void run(async () => {
-                          await flush();
-                          setTransferIds(selectedFiles.map((f) => f.id));
-                          setTransferMode("export");
-                        });
-                      }}
-                    >
-                      <PackageOpen size={16} />
-                    </button>
-                  </WarmTooltip>
-                  <WarmTooltip text={ui("移除")}>
-                    <button
-                      aria-label={ui("移除")}
-                      disabled={busy || selected.length === 0}
-                      onClick={remove}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </WarmTooltip>
-                </div>
-              </div>
-            </div>
-            <div className="content-body" ref={contentBody}>
-              <FilesView
-                key={JSON.stringify(query)}
-                files={results.files}
-                searchHint={
-                  query.text
-                    ? query.searchScope === "name"
-                      ? ui("当前仅搜索文件名，可在筛选中扩大范围。")
-                      : query.searchScope === "body"
-                        ? ui(
-                            "仅搜索已完成索引的正文；扫描图片或超出索引范围的内容不参与。",
-                          )
-                        : ui(
-                            "试试更短的关键词或标签；图片按名称、标签和备注查找，文档正文需要开启索引。",
-                          )
-                    : undefined
-                }
-                contentQuery={
-                  query.searchMode === "content" ||
-                  query.searchMode === "unified" ||
-                  query.searchMode === "semantic"
-                    ? search
-                    : ""
-                }
-                total={results.total}
-                view={view}
-                density={density}
-                galleryColumns={galleryColumns}
-                layoutCapture={galleryLayoutCapture}
-                onColumnCapacity={setColumnCapacity}
-                selected={selected}
-                focusOnResize={!inspectorVisible}
-                onSelect={select}
-                onOpen={openFile}
-                onMore={() => fetchFiles(query, true)}
-                hasMore={results.hasMore}
-                loading={loading}
-                onAdd={() => chooseImport()}
-                filtered={
-                  !!filterCount || !!query.text || query.scope !== "all"
-                }
-                onReset={resetFilters}
-              />
-            </div>
-          </WorkspaceFileColumn>
-          <InspectorPane
-            open={inspectorVisible}
-            width={detailWidth}
-            onChange={setDetailWidth}
-            onCommit={(width) => setSetting("inspectorWidth", width)}
-          >
+  const inspectGraphFile = (file: LocalFile) => {
+    void flush().catch(error => tell(message(error), true));
+    if (!projectsOpen && filters) {
+      showFileOverFilters();
+    } else if (selected.length === 1 && selected[0] === file.id && inspectorVisible && (!projectsOpen || projectDetailId === file.id)) {
+      setSelected([]);
+      setProjectDetailId(undefined);
+      return;
+    }
+    setRetainedDetail(file);
+    setSelected([file.id]);
+    if (projectsOpen) setProjectDetailId(file.id);
+  };
+  const inspectorContent = (
             <Inspector
               files={inspectorFiles}
               tags={boot.tags}
@@ -2320,117 +1435,507 @@ export default function App() {
                   await refresh();
                 }, ui("标签已接受并加入浮窗"))
               }
-              onConfigureAI={() => setModal("settings")}
+              onConfigureAI={() => openSettings("ai")}
               busy={busy}
             />
-          </InspectorPane>
-        </div>
-        <footer className="statusbar">
-          <button
-            className="task-entry"
-            onClick={() => setModal("tasks")}
-            aria-label={ui("查看后台任务")}
+  );
+  const inspectorPane = (
+          <InspectorPane
+            minimumContentWidth={projectsOpen ? 440 : 240}
+            open={(!projectsOpen && filters) || (inspectorVisible && (!projectsOpen || selected.includes(projectDetailId ?? "")))}
+            width={detailWidth}
+            onChange={setDetailWidth}
+            onCommit={(width) => setSetting("inspectorWidth", width)}
           >
-            {tasks?.transfer.busy ? (
-              <LoaderCircle size={13} className="spin" />
-            ) : (
-              <Clock3 size={13} />
+            {(projectsOpen || !filters) && inspectorContent}
+            {!projectsOpen && (filters || filterFading) && (
+              <aside className={`inspector filter-inspector ${filterFading ? "is-fading" : ""}`}
+                id="workspace-filters" aria-label={ui("筛选详情")}
+                aria-hidden={filterFading || undefined} inert={filterFading}
+                onAnimationEnd={(event) => {
+                  if (event.target !== event.currentTarget || event.animationName !== "filter-details-exit") return;
+                  setFilterVisibility((current) => current === "fading" ? "closed" : current);
+                  setNaturalPreview(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return;
+                  event.stopPropagation();
+                  if (naturalPreview) setNaturalPreview(false);
+                  else closeFilters();
+                }}>
+                <header className="filter-inspector-heading">
+                  <h2>{ui(naturalPreview ? "自然语言筛选" : "筛选详情")}</h2>
+                  <button type="button" className="icon-button"
+                    aria-label={ui(naturalPreview ? "返回筛选详情" : "关闭筛选详情")}
+                    data-tooltip={ui(naturalPreview ? "返回筛选详情" : "关闭筛选详情")}
+                    onClick={naturalPreview ? () => setNaturalPreview(false) : closeFilters}>
+                    {naturalPreview ? <ArrowLeft size={16} /> : <X size={16} />}
+                  </button>
+                </header>
+                {naturalPreview ? (
+                  <SemanticSearch
+                    embedded mode="filters" initialText={naturalFilterText}
+                    query={{ ...query, text: search }}
+                    onClose={() => setNaturalPreview(false)}
+                    onConfigure={() => openSettings("search")}
+                    onApply={(next) => {
+                      setNaturalFilterText("");
+                      setSearch(next.text);
+                      setQuery(next);
+                    }}
+                  />
+                ) : (
+                  <FilterDetails
+                    query={query}
+                    tags={boot.tags}
+                    total={results.total}
+                    loading={loading}
+                    onChange={(patch) => {
+                      setQuery((previous) => {
+                        const changed = (Object.keys(patch) as (keyof Query)[]).some(
+                          (key) => JSON.stringify(patch[key]) !== JSON.stringify(previous[key]),
+                        );
+                        if (!changed) return previous;
+                        return {
+                          ...previous,
+                          ...patch,
+                          searchMode: previous.searchMode === "semantic" ? "unified" : previous.searchMode,
+                          semanticSession: "",
+                          offset: 0,
+                        };
+                      });
+                    }}
+                    savedFilters={
+                      <CollectionsBar
+                        collections={boot.settings.savedCollections ?? []}
+                        query={{ ...query, text: search }}
+                        tags={boot.tags}
+                        canSave={
+                          (hasFilterConditions(query) || !!search.trim()) &&
+                          query.searchMode !== "semantic" &&
+                          !query.semanticSession
+                        }
+                        onApply={(q) => {
+                          setSearch(q.text);
+                          setSearchClosing(false);
+                          setSearchExpanded(!!q.text);
+                          setQuery({
+                            ...q,
+                            searchMode: "unified",
+                            semanticSession: "",
+                          });
+                        }}
+                        onChanged={reload}
+                      />
+                    }
+                    chooseDirectory={chooseDirectory}
+                    naturalText={naturalFilterText}
+                    onNaturalText={setNaturalFilterText}
+                    onNatural={() => setNaturalPreview(true)}
+                  />
+                )}
+              </aside>
             )}
-            {tasks?.transfer.busy ? tasks.transfer.phase : ui("任务")}
-            {!!tasks?.ai.failed && (
-              <small>
-                {tasks.ai.failed} {ui("失败")}
-              </small>
+          </InspectorPane>
+  );
+  return (
+    <div
+      className={`app-shell ${sidebarCollapsed ? "sidebar-is-collapsed" : ""} ${sidebarResizing ? "sidebar-is-resizing" : ""} ${view === "grid" ? "gallery-mode" : ""}`}
+      style={{ "--sidebar-width": `${sidebarSize}px` } as CSSProperties}
+      data-busy={busy}
+    >
+      {closeDialog}
+      <TagDropFeedback
+        tags={boot.tags}
+        tiltEnabled={boot.settings.tagDropTilt !== false}
+        run={run}
+        onNotify={tell}
+      />
+      <FirstRunGuide
+        library={boot.dataPath}
+        folderEnabled={boot.settings.folderAutoTagging !== false}
+        aiConfigured={!!(boot.settings.ai?.endpoint && boot.settings.ai?.model)}
+        helpRequest={guideRequest}
+        onNotice={(text) => tell(text, true)}
+      />
+      <header className="topbar app-topbar">
+        <div className="top-leading-actions">
+          <button
+            className="icon-button"
+            data-tooltip={
+              boot.undoLabel
+                ? tf("撤销：{0}", boot.undoLabel)
+                : ui("没有可撤销的操作")
+            }
+            aria-label={ui("撤销上一步")}
+            disabled={!boot.undoLabel || busy}
+            onClick={undo}
+          >
+            <Undo2 size={17} />
+          </button>
+          <button
+            className="icon-button"
+            aria-label={ui("刷新文件状态")}
+            data-tooltip={ui("重新检查原文件状态")}
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                clearPreviews();
+                await api("refresh");
+              }, ui("正在检查文件位置与状态"))
+            }
+          >
+            <RefreshCw size={16} />
+          </button>
+          <button
+            className="icon-button sidebar-toggle"
+            aria-label={
+              sidebarCollapsed ? ui("展开左侧菜单") : ui("收拢左侧菜单")
+            }
+            data-tooltip={
+              sidebarCollapsed ? ui("展开左侧菜单") : ui("收拢左侧菜单")
+            }
+            aria-expanded={!sidebarCollapsed}
+            aria-controls="workspace-sidebar"
+            onClick={toggleSidebar}
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen size={19} />
+            ) : (
+              <PanelLeftClose size={19} />
             )}
           </button>
-          {boot.notice && (
-            <button
-              className="recovery-entry"
-              onClick={() => setModal("recovery")}
-            >
-              {ui("恢复提示")}
-            </button>
-          )}
-          <span>
-            {job && !job.done ? (
-              <>
-                <LoaderCircle size={13} className="spin" />
-                {ui("正在加入 · 已处理")}
-                {job.processed} {ui("个")}
-                <button onClick={() => run(() => api("import.cancel"))}>
-                  {ui("取消")}
-                </button>
-              </>
-            ) : job ? (
-              <>
-                <Check size={13} />
-                {job.cancelled ? ui("已停止加入") : ui("加入完成")}{" "}
-                {ui("· 新增")}
-                {job.added} {ui("个")}
-                <button onClick={() => setModal("import")}>
-                  {ui("查看详情")}
-                </button>
-              </>
-            ) : (
-              <>{boot.settings.ai?.enabled ? ui("AI 自动标注已开启") : ""}</>
-            )}
+        </div>
+        <div
+          className="window-drag-region"
+          aria-label={ui("拖动窗口")}
+          onMouseDown={(event) => {
+            if (event.button === 0 && event.detail === 1)
+              void getCurrentWebviewWindow()
+                .startDragging()
+                .catch((error) => tell(message(error), true));
+          }}
+          onDoubleClick={() =>
+            void getCurrentWebviewWindow()
+              .toggleMaximize()
+              .catch((error) => tell(message(error), true))
+          }
+        >
+          <span className="local-badge">
+            <span /> {ui("本地资料库")}
           </span>
-          <span>
-            {ui("Ctrl 多选")}
-            <span className="separator">·</span>
-            {ui("Space 预览")}
-            <span className="separator">·</span>
-            {ui("Ctrl A 全选 / 取消全选 · Ctrl Z 撤销")}
-          </span>
-        </footer>
-      </main>
-      <button
-        className="tag-fab"
-        aria-label={ui("添加标签悬浮按钮")}
-        data-tooltip={
-          selectedFiles.length
-            ? tf("为 {0} 个文件添加标签", selectedFiles.length)
-            : ui("新建标签")
-        }
-        onClick={() => setModal("quick-tag")}
-        disabled={busy}
+        </div>
+        <WindowControls onError={(text) => tell(text, true)} />
+      </header>
+      <aside
+        className="sidebar"
+        id="workspace-sidebar"
+        onClickCapture={(event) => { if (modal === "tags" && (event.target as HTMLElement).closest("button")) setModal(""); }}
+        aria-label={ui("工作台导航")}
       >
-        <Plus size={21} />
-        <span>{ui("添加标签")}</span>
-        {selectedFiles.length > 0 && <small>{selectedFiles.length}</small>}
-      </button>
-      {modal === "quick-tag" && (
-        <Modal title={ui("添加标签")} onClose={() => setModal("")}>
-          <QuickTagPanel
-            tags={boot.tags}
-            count={selectedFiles.length}
-            onApply={async (name) => {
-              if (selectedFiles.length) await createAndTag(name);
-              else {
-                await api("tag.create", { name });
-                await refresh();
-              }
-              if (!selectedFiles.length) tell(msg("已创建标签「{0}」", name));
-              setModal("");
-            }}
-            onManage={() => {
-              setEditingTag(undefined);
-              setModal("tags");
-            }}
-          />
-        </Modal>
-      )}
-      {dragging && (
-        <div className="drop-overlay">
+        <SidebarResizeHandle
+          width={sidebarSize}
+          collapsed={sidebarCollapsed}
+          onResizing={(active) => {
+            window.dispatchEvent(new Event("shiqian-continuous-layout"));
+            setSidebarResizing(active);
+          }}
+          onChange={({ width, collapsed }) => {
+            window.dispatchEvent(new Event("shiqian-continuous-layout"));
+            setSidebarSize(width);
+            setSidebarCollapsed(collapsed);
+          }}
+          onCommit={({ width, collapsed }) => {
+            setSetting("sidebarWidth", width);
+            setSetting("sidebarCollapsed", collapsed);
+          }}
+        />
+        <div className="brand">
+          <img src="/icon.png" alt="" />
           <div>
-            <FolderInput size={48} />
-            <h2>{ui("松手，加入文件库")}</h2>
-            <p>{ui("原文件不移动，标注留在拾签")}</p>
+            <strong>{ui("拾签")}</strong>
           </div>
         </div>
-      )}
+        <nav className="main-nav">
+          {scopes.map((s) => {
+            const Icon = s.icon;
+            return (
+              <button
+                key={s.id}
+                aria-label={ui(s.name)}
+                data-tooltip={sidebarCollapsed ? ui(s.name) : undefined}
+                className={
+                  workspacePage === "files" && query.scope === s.id
+                    ? "active"
+                    : ""
+                }
+                onClick={() => {
+                  void flush().catch((e) => tell(message(e), true));
+                  setWorkspacePage("files");
+                  setSearch("");
+                  setQuery({ ...defaultQuery(), scope: s.id });
+                }}
+              >
+                <Icon size={18} />
+                <span>{ui(s.name)}</span>
+                <small>{boot.counts[s.id] || 0}</small>
+              </button>
+            );
+          })}
+          <div className="sidebar-index-nav sidebar-project-nav">
+            <button
+              aria-label={ui("项目")}
+              className={projectsOpen ? "active" : ""}
+              data-tooltip={sidebarCollapsed ? ui("项目") : undefined}
+              onClick={() =>
+                void flush()
+                  .then(() => setWorkspacePage("projects"))
+                  .catch((e) => tell(message(e), true))
+              }
+            >
+              <FolderKanban size={18} />
+              <span>{ui("项目")}</span>
+            </button>
+            <button
+              className="sidebar-index-gear sidebar-action-button icon-button"
+              aria-label={ui("新建项目")}
+              data-tooltip={ui("新建项目")}
+              inert={sidebarCollapsed}
+              aria-hidden={sidebarCollapsed}
+              disabled={busy}
+              onClick={() =>
+                void flush()
+                  .then(() => {
+                    setWorkspacePage("projects");
+                    setProjectCreateRequest((value) => value + 1);
+                  })
+                  .catch((error) => tell(message(error), true))
+              }
+            >
+              <Plus size={15} />
+            </button>
+          </div>
+        </nav>
+        <div className="sidebar-index">
+          <div className="sidebar-index-nav main-nav">
+            <button
+              className={
+                modal === "tags" || query.include.length > 0 ? "active" : ""
+              }
+              aria-label={
+                sidebarCollapsed ? ui("展开标签索引") : ui("标签索引")
+              }
+              aria-expanded={!sidebarCollapsed && !tagIndexCollapsed}
+              aria-controls="sidebar-tag-index-list"
+              data-tooltip={
+                ui("标签索引")
+              }
+              onClick={() => {
+                if (sidebarCollapsed) {
+                  toggleSidebar();
+                  setTagIndexCollapsed(false);
+                  setSetting("tagIndexCollapsed", false);
+                } else {
+                  setTagIndexCollapsed(!tagIndexCollapsed);
+                  setSetting("tagIndexCollapsed", !tagIndexCollapsed);
+                }
+              }}
+            >
+              <Tags size={18} />
+              <span>{ui("标签索引")}</span>
+            </button>
+            <button
+              className="sidebar-index-gear icon-button"
+              inert={sidebarCollapsed}
+              aria-hidden={sidebarCollapsed}
+              aria-label={ui("管理标签")}
+              data-tooltip={ui("管理标签")}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setEditingTag(undefined);
+                setModal("tags");
+              }}
+            >
+              <Settings size={15} />
+            </button>
+          </div>
+          <div className={`sidebar-index-reveal ${sidebarCollapsed || tagIndexCollapsed ? "is-closed" : ""}`}>
+          <div
+            id="sidebar-tag-index-list"
+            className="sidebar-index-content"
+            inert={sidebarCollapsed || tagIndexCollapsed}
+            aria-hidden={sidebarCollapsed || tagIndexCollapsed}
+          >
+            <div className="sidebar-tags" ref={sidebarTagsMotion}>
+              {boot.tags.length ? (
+                [
+                  { name: ui("文件夹"), label: ui("文件夹标签"), folder: true },
+                  { name: ui("标签"), label: ui("普通标签"), folder: false },
+                ].map((group) => {
+                  const tags = boot.tags.filter(
+                    (t) => (t.createdBy === "folder") === group.folder,
+                  );
+                  return (
+                    tags.length > 0 && (
+                      <section
+                        className="sidebar-tag-group"
+                        data-tag-kind={group.folder ? "folder" : "regular"}
+                        key={group.label}
+                        aria-label={ui(group.label)}
+                      >
+                        <div className="sidebar-tag-group-title">
+                          <span>{ui(group.name)}</span>
+                          <small>{tags.length}</small>
+                        </div>
+                        {group.folder
+                          ? tags.map((t) => (
+                              <div
+                                className="sidebar-tag-row"
+                                key={t.id}
+                                data-motion-tag={t.id}
+                              >
+                                <button
+                                  className={`sidebar-tag-filter ${query.include.includes(t.id) ? "active" : ""}`}
+                                  onClick={() => selectSidebarTag(t.id)}
+                                  aria-pressed={query.include.includes(t.id)}
+                                  data-tooltip={t.name}
+                                >
+                                  {group.folder ? (
+                                    <FolderOpen size={13} />
+                                  ) : (
+                                    <span className="tag-dot" />
+                                  )}
+                                  <span>{t.name}</span>
+                                  <small>{t.count}</small>
+                                </button>
+                                <button
+                                  className="icon-button sidebar-tag-edit sidebar-action-button"
+                                  aria-label={tf("编辑标签{0}", t.name)}
+                                  data-tooltip={ui("重命名标签")}
+                                  onClick={() => {
+                                    setEditingTag(t);
+                                    setModal("tags");
+                                  }}
+                                >
+                                  <Edit3 size={13} />
+                                </button>
+                              </div>
+                            ))
+                          : groupedTags(
+                              tags,
+                              boot.settings.tagGroups ?? emptyGroups,
+                            ).map((category) => (
+                              <TagBranch
+                                key={category.id}
+                                id={category.id}
+                                name={
+                                  category.id
+                                    ? category.name
+                                    : ui(category.name)
+                                }
+                                count={category.tags.length}
+                                closed={(
+                                  boot.settings.tagGroupsCollapsedMain ?? []
+                                ).includes(category.id)}
+                                onToggle={() => {
+                                  const old =
+                                    boot.settings.tagGroupsCollapsedMain ?? [];
+                                  setSetting(
+                                    "tagGroupsCollapsedMain",
+                                    old.includes(category.id)
+                                      ? old.filter((id) => id !== category.id)
+                                      : [...old, category.id],
+                                  );
+                                }}
+                              >
+                                {category.tags.map((t) => (
+                                  <div
+                                    className="sidebar-tag-row"
+                                    key={t.id}
+                                    data-motion-tag={t.id}
+                                  >
+                                    <button
+                                      className={`sidebar-tag-filter ${query.include.includes(t.id) ? "active" : ""}`}
+                                      onClick={() => selectSidebarTag(t.id)}
+                                      aria-pressed={query.include.includes(
+                                        t.id,
+                                      )}
+                                      data-tooltip={t.name}
+                                    >
+                                      {group.folder ? (
+                                        <FolderOpen size={13} />
+                                      ) : (
+                                        <span className="tag-dot" />
+                                      )}
+                                      <span>{t.name}</span>
+                                      <small>{t.count}</small>
+                                    </button>
+                                    <button
+                                      className="icon-button sidebar-tag-edit sidebar-action-button"
+                                      aria-label={tf("编辑标签{0}", t.name)}
+                                      data-tooltip={ui("重命名标签")}
+                                      onClick={() => {
+                                        setEditingTag(t);
+                                        setModal("tags");
+                                      }}
+                                    >
+                                      <Edit3 size={13} />
+                                    </button>
+                                  </div>
+                                ))}
+                              </TagBranch>
+                            ))}
+                      </section>
+                    )
+                  );
+                })
+              ) : (
+                <></>
+              )}
+            </div>
+          </div>
+          </div>
+        </div>
+        <div className="sidebar-bottom">
+          <button
+            aria-label={ui("AI 建议审核")}
+            data-tooltip={sidebarCollapsed ? ui("AI 建议审核") : undefined}
+            className={reviewOpen ? "active" : ""}
+            aria-current={reviewOpen ? "page" : undefined}
+            onClick={() => {
+              if (reviewOpen) return;
+              void flush().then(() => setWorkspacePage("review")).catch((error) => tell(message(error), true));
+            }}
+          >
+            <ClipboardCheck size={17} />
+            <span>{ui("AI 建议审核")}</span>
+          </button>
+          <button
+            className="floating-launch"
+            aria-pressed={floatingVisible}
+            aria-label={ui("标签浮窗")}
+            data-tooltip={sidebarCollapsed ? ui("标签浮窗") : undefined}
+            onClick={() => void run(() => api("floating.open"))}
+          >
+            <PanelsTopLeft size={17} />
+            <span>{ui("标签浮窗")}</span>
+          </button>
+          <button
+            className={settingsOpen ? "active" : ""}
+            aria-current={settingsOpen ? "page" : undefined}
+            onClick={() => openSettings()}
+            aria-label={ui("偏好设置")}
+            data-tooltip={sidebarCollapsed ? ui("偏好设置") : undefined}
+          >
+            <Settings size={17} />
+            <span>{ui("偏好设置")}</span>
+            <small>v{boot.version}</small>
+          </button>
+        </div>
+      </aside>
+      <main className="workspace" data-tags-page={modal === "tags"}>
       {modal === "tags" && (
-        <Modal title={ui("管理标签")} onClose={() => setModal("")}>
+        <section className="tag-management-page" aria-label={ui("管理标签")}><header className="page-heading"><h1>{ui("管理标签")}</h1><button className="button" onClick={() => setModal("")}>{ui("返回")}</button></header>
           <div className="tag-management-body">
             <GroupDisclosure>
               <GroupManager tags={boot.tags} onUpdated={reload} />
@@ -2518,7 +2023,732 @@ export default function App() {
               }
             />
           </div>
+        </section>
+      )}
+
+        {settingsVisited && (
+          <div
+            className="settings-page-host"
+            hidden={!settingsOpen}
+            inert={!settingsOpen}
+          >
+            <SettingsPanel
+              active={settingsOpen}
+              request={settingsRequest}
+              returnAction={
+                importSemanticIds.length
+                  ? () => setModal("import-semantic")
+                  : undefined
+              }
+              onHelp={() => {
+                setModal("");
+                setGuideRequest((value) => value + 1);
+              }}
+              boot={boot}
+              theme={theme}
+              setTheme={(s) => {
+                setTheme(s);
+                setSetting("theme", s);
+              }}
+              onAppearanceChange={(key, value) => setSetting(key, value)}
+              onPreviewPreloadChange={(value) =>
+                setSetting("previewPreload", value)
+              }
+              showColumnControls={boot.settings.showColumnControls === true}
+              setShowColumnControls={(value) =>
+                setSetting("showColumnControls", value)
+              }
+              density={density}
+              setDensity={(s) => {
+                setDensity(s);
+                setSetting("density", s);
+              }}
+              onPackageExport={() => {
+                void run(async () => {
+                  await flush();
+                  setModal("");
+                  setTransferIds([]);
+                  setTransferMode("export");
+                });
+              }}
+              onPackageImport={() => {
+                setModal("");
+                setTransferIds([]);
+                setTransferMode("import");
+              }}
+              onWatch={() => setModal("watch")}
+              onRepair={() => {
+                setModal("repair");
+              }}
+              onBackup={backup}
+              onRestore={restore}
+              onClear={() =>
+                run(async () => {
+                  await api("cache.clear");
+                  clearPreviews();
+                  redraw((x) => x + 1);
+                }, ui("预览缓存已清理"))
+              }
+              onData={() => run(() => api("data.reveal"))}
+              onDiagnostics={() => setModal("diagnostics")}
+              busy={busy}
+            />
+          </div>
+        )}
+        {reviewOpen && (
+          <AiReview onChanged={refresh} onConfigure={() => openSettings("ai")} />
+        )}
+        <div className="projects-host workspace-split" hidden={!projectsOpen}>
+          <ProjectsWorkspace
+              libraryId={boot.dataPath}
+            createRequest={projectCreateRequest}
+            showPhysicsControls={boot.settings.graphPhysicsControls === true}
+                edgeStyle={boot.settings.graphEdgeStyle ?? "curve"}
+                singleFocus={boot.settings.graphSingleFocus === true}
+            onClearFileDetails={() => {
+              graphPreviewRequest.current++;
+              setProjectDetailId(undefined);
+              void flush().catch(error => tell(message(error), true));
+            }}
+            onInspect={(id) => {
+              const ticket = ++graphPreviewRequest.current;
+              void run(async () => {
+                const file = await api<LocalFile>("file", { id });
+                if (ticket === graphPreviewRequest.current) inspectGraphFile(file);
+              });
+            }}
+            onDraftChange={(dirty) => {
+              projectDraft.current = dirty;
+            }}
+            active={projectsOpen}
+            ask={ask}
+            onRead={(id, savedAnchor) =>
+              void run(async () => {
+                if (savedAnchor)
+                  await api("content.anchor.resolve", { anchor: savedAnchor });
+                const f = await api<LocalFile>("file", { id });
+                setQuick(
+                  savedAnchor
+                    ? {
+                        ...f,
+                        contentMatch: {
+                          source: "body",
+                          snippet: savedAnchor.quote,
+                          anchor: savedAnchor,
+                          encoding: "",
+                          truncated: false,
+                          indexedAt: 0,
+                        },
+                      }
+                    : f,
+                );
+              })
+            }
+          />
+          {projectsOpen && inspectorPane}
+        </div>
+        <div
+          className="workspace-split"
+          hidden={workspacePage !== "files"}
+        >
+          <WorkspaceFileColumn>
+            <section className="page-heading">
+              <div className="page-title-group">
+                <h1>
+                  {ui(currentScope.name)}
+                  <span>{results.total}</span>
+                </h1>
+                <div className={`heading-search tokenized-search ${searchExpanded || searchClosing ? "is-open" : "is-collapsed"} ${searchClosing ? "is-closing" : ""}`}>
+                  {(searchExpanded || searchClosing) && (
+                  <div className="search-box unified-search-box" id="workspace-search"
+                    aria-hidden={searchClosing || undefined} inert={searchClosing}
+                    onAnimationEnd={(event) => {
+                      if (event.target === event.currentTarget && event.animationName === "workspace-search-exit")
+                        setSearchClosing(false);
+                    }}>
+                    <Search size={17} className="search-leading-icon" />
+                      <input
+                        ref={searchRef}
+                        aria-label={ui("搜索文件")}
+                        value={search}
+                        onCompositionStart={() => {
+                          composing.current = true;
+                        }}
+                        onCompositionEnd={(e) => {
+                          composing.current = false;
+                          const text = e.currentTarget.value;
+                          setSearch(text);
+                          setQuery((q) => ({
+                            ...q,
+                            text,
+                            ...(q.semanticSession
+                              ? {
+                                  searchMode: "unified" as const,
+                                  semanticSession: "",
+                                }
+                              : {}),
+                          }));
+                        }}
+                        onChange={(e) => {
+                          const text = e.target.value;
+                          searchEpoch.current++;
+                          setSearch(text);
+                          if (queryRef.current.semanticSession)
+                            setQuery((q) => ({
+                              ...q,
+                              text,
+                              searchMode: "unified",
+                              semanticSession: "",
+                              offset: 0,
+                            }));
+                          // Empty input must clear the query immediately, before the typing debounce.
+                          if (!text.trim() && !composing.current)
+                            setQuery((q) => ({
+                              ...q,
+                              text,
+                              ...(q.semanticSession
+                                ? {
+                                    searchMode: "unified" as const,
+                                    semanticSession: "",
+                                  }
+                                : {}),
+                            }));
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.nativeEvent.isComposing) return;
+                          if (e.key === "Enter") { e.preventDefault(); void submitSearch(); return; }
+                          if (
+                            e.key === "Escape" &&
+                            !e.nativeEvent.isComposing
+                          ) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            closeSearch();
+                          }
+                        }}
+                        maxLength={256}
+                        placeholder={ui("搜索名称、标签、备注或文件正文…")}
+                      />
+                      {search && (
+                        <button
+                          className="icon-button"
+                          aria-label={ui("清空搜索")}
+                          onClick={() => {
+                            setSearch("");
+                            setQuery((q) => ({
+                              ...q,
+                              text: "",
+                              ...(q.semanticSession
+                                ? {
+                                    searchMode: "unified" as const,
+                                    semanticSession: "",
+                                  }
+                                : {}),
+                            }));
+                            setResults((r) => ({
+                              ...r,
+                              files: r.files.map((f) =>
+                                f.contentMatch
+                                  ? { ...f, contentMatch: undefined }
+                                  : f,
+                              ),
+                            }));
+                            searchRef.current?.focus();
+                          }}
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+
+                    {semanticReady && <button className="search-semantic-toggle" aria-label={ui("语义搜索")} aria-pressed={semanticOn} onClick={() => { setSemanticOn(v => !v); setQuery(q => ({ ...q, semanticSession: "", searchMode: "unified" })); }}><Sparkles size={14} /><span>{ui("语义搜索")}</span></button>}
+                  </div>
+                  )}
+                  <button
+                    ref={searchButton}
+                    type="button"
+                    className={`icon-button search-toggle ${search.trim() ? "has-query" : ""}`}
+                    aria-label={ui(searchExpanded ? "收起搜索栏" : "展开搜索栏")}
+                    data-tooltip={ui(searchExpanded ? "收起搜索栏" : "展开搜索栏")}
+                    data-tooltip-shortcut="Ctrl+F"
+                    aria-keyshortcuts="Control+F"
+                    aria-expanded={searchExpanded}
+                    aria-controls={searchExpanded ? "workspace-search" : undefined}
+                    onClick={toggleSearch}
+                  >
+                    {searchExpanded ? <X size={16} /> : <Search size={17} />}
+                  </button>
+                  <button
+                    ref={filterButton}
+                    type="button"
+                    className={`icon-button filter-button ${hasFilterConditions(query) ? "engaged" : ""}`}
+                    aria-label={ui("筛选")}
+                    data-tooltip={ui("筛选")}
+                    aria-expanded={filters}
+                    aria-controls={filters ? "workspace-filters" : undefined}
+                    onClick={filters ? closeFilters : () => {
+                      setNaturalPreview(false);
+                      setFilterVisibility("open");
+                    }}
+                  >
+                    <SlidersHorizontal size={16} />
+                  </button>
+                </div>
+              </div>
+              <div className="add-wrapper">
+                <button
+                  className="button primary add-button"
+                  aria-label={ui("加入文件")}
+                  data-tooltip={ui("加入文件")}
+                  onClick={() => setAddMenu((x) => !x)}
+                  disabled={busy || (!!job && !job.done)}
+                >
+                  <Plus size={17} />
+                  {ui("加入文件")}
+                  <ChevronDown size={14} />
+                </button>
+                {addMenu && (
+                  <>
+                    <div
+                      className="menu-dismiss"
+                      onClick={() => setAddMenu(false)}
+                    />
+                    <div className="add-menu">
+                      <button onClick={() => chooseImport()}>
+                        <FilePlus2 size={16} />
+                        {ui("选择文件")}
+                      </button>
+                      <button onClick={() => chooseImport(true)}>
+                        <FolderInput size={16} />
+                        {ui("选择文件夹")}
+                      </button>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={recursive}
+                          onChange={(e) => setRecursive(e.target.checked)}
+                        />
+                        {ui("包含子文件夹")}
+                      </label>
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+            {boot.settings.visualSearchEnabled !== false && <VisualSearch query={query} onPreview={setQuick} />}
+            <div className="content-meta">
+              <div>
+                <span className="result-count" role="status" aria-live="polite">
+                  <span className="result-count-indicator" aria-hidden="true">
+                    <span className="tiny-dot" />
+                    <LoaderCircle
+                      size={13}
+                      className={`spin ${loading ? "is-loading" : ""}`}
+                    />
+                  </span>
+                  {query.text &&
+                    results.localSearch?.contentEnabled === false && (
+                      <span className="local-search-status">
+                        {ui("正文索引未开启，仅搜索文件信息")}
+                      </span>
+                    )}
+                  {query.searchScope && query.searchScope !== "all" && (
+                    <span className="local-search-status">
+                      {query.searchScope === "name"
+                        ? ui("仅文件名")
+                        : ui("仅正文")}
+                    </span>
+                  )}
+                  {query.semanticSession && (
+                    <span className="local-search-status">
+                      {ui("已含语义搜索结果")}
+                    </span>
+                  )}
+                  <span>
+                    {tf("{0} 份资料", results.total)}
+                  </span>
+                </span>
+              </div>
+              {view === "grid" && boot.settings.showColumnControls === true && (
+                <div
+                  className="gallery-controls"
+                  role="group"
+                  aria-label={ui("图片列数")}
+                >
+                  <input
+                    type="range"
+                    aria-label={ui("瀑布流列数")}
+                    aria-valuetext={tf("{0} 列", visibleColumns)}
+                    min={2}
+                    max={columnCapacity}
+                    step={1}
+                    value={visibleColumns}
+                    onChange={(event) =>
+                      changeColumns(Number(event.target.value))
+                    }
+                  />
+                  <output aria-live="polite">
+                    {visibleColumns} {ui("列")}
+                  </output>
+                </div>
+              )}
+              <div className="file-tools">
+                <div className="sort-control">
+                  <ArrowDownUp size={13} />
+                  <GlideSelect
+                    ariaLabel={ui("文件排序")}
+                    value={query.sort}
+                    disabled={query.searchMode === "semantic"}
+                    onChange={(value) =>
+                      setQuery((q) => ({ ...q, sort: value }))
+                    }
+                    options={
+                      query.searchMode === "semantic"
+                        ? [{ value: "relevance", label: ui("语义相关度") }]
+                        : [
+                            { value: "relevance", label: ui("相关度") },
+                            { value: "added", label: ui("加入时间") },
+                            { value: "modified", label: ui("修改时间") },
+                            { value: "name", label: ui("名称") },
+                            { value: "size", label: ui("文件大小") },
+                          ]
+                    }
+                  />
+                  <button
+                    className="sort-direction"
+                    aria-label={ui("切换排序方向")}
+                    data-tooltip={ui("切换排序方向")}
+                    disabled={
+                      query.searchMode === "semantic" ||
+                      query.sort === "relevance"
+                    }
+                    onClick={() =>
+                      setQuery((q) => ({
+                        ...q,
+                        direction: q.direction === "asc" ? "desc" : "asc",
+                      }))
+                    }
+                  >
+                    <span>
+                      {query.searchMode === "semantic" || query.sort === "relevance"
+                        ? ui("相关度") : query.direction === "asc" ? ui("升序") : ui("降序")}
+                    </span>
+                    {query.direction === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+                  </button>
+                </div>
+              <div
+                className="view-controls"
+                data-view={view}
+                role="group"
+                aria-label={ui("文件布局")}
+              >
+                <WarmTooltip text={ui("瀑布流视图")}>
+                  <button
+                    className="icon-button"
+                    aria-label={ui("瀑布流视图")}
+                    aria-pressed={view === "grid"}
+                    onClick={() => {
+                      const v = { ...views, [query.scope]: "grid" };
+                      setViews(v);
+                      setSetting("views", v);
+                    }}
+                  >
+                    <LayoutGrid size={17} />
+                  </button>
+                </WarmTooltip>
+                <WarmTooltip text={ui("列表视图")}>
+                  <button
+                    className="icon-button"
+                    aria-label={ui("列表视图")}
+                    aria-pressed={view === "list"}
+                    onClick={() => {
+                      const v = { ...views, [query.scope]: "list" };
+                      setViews(v);
+                      setSetting("views", v);
+                    }}
+                  >
+                    <List size={18} />
+                  </button>
+                </WarmTooltip>
+                <button
+                  className="icon-button"
+                  aria-label={ui("图谱视图")}
+                  data-tooltip={ui("图谱视图")}
+                  aria-pressed={view === "graph"}
+                  onClick={() => {
+                    const next = { ...views, [query.scope]: "graph" };
+                    setViews(next);
+                    setSetting("views", next);
+                  }}
+                >
+                  <Share2 size={18} />
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label={ui("看板视图")}
+                  data-tooltip={ui("看板视图")}
+                  aria-pressed={view === "board"}
+                  onClick={() => {
+                    const next = { ...views, [query.scope]: "board" };
+                    setViews(next);
+                    setSetting("views", next);
+                  }}
+                >
+                  <Columns3 size={17} />
+                </button>
+              </div>
+              </div>
+            </div>
+            {query.dateBasis === "viewed" && results.viewHistory && (
+              <ViewHistoryNotice history={results.viewHistory} />
+            )}
+            <div className="content-body" ref={contentBody}>
+              <FilesView
+                onPreview={(file) => setQuick(file)}
+                preloadActive={
+                  boot.settings.previewPreload !== false &&
+                  workspacePage === "files" &&
+                  !loading &&
+                  !modal &&
+                  !busy
+                }
+                key={JSON.stringify(query)}
+                files={results.files}
+                searchHint={
+                  query.text
+                    ? query.searchScope === "name"
+                      ? ui("当前仅搜索文件名，可在筛选中扩大范围。")
+                      : query.searchScope === "body"
+                        ? ui(
+                            "仅搜索已完成索引的正文；扫描图片或超出索引范围的内容不参与。",
+                          )
+                        : ui(
+                            "试试更短的关键词或标签；图片按名称、标签和备注查找，文档正文需要开启索引。",
+                          )
+                    : undefined
+                }
+                contentQuery={
+                  query.searchMode === "content" ||
+                  query.searchMode === "unified" ||
+                  query.searchMode === "semantic"
+                    ? search
+                    : ""
+                }
+                total={results.total}
+                view={view}
+                density={density}
+                galleryColumns={galleryColumns}
+                layoutCapture={galleryLayoutCapture}
+                onColumnCapacity={setColumnCapacity}
+                selected={selected}
+                focusOnResize={!inspectorVisible}
+                onSelect={select}
+                onInspect={inspectGraphFile}
+                showPhysicsControls={boot.settings.graphPhysicsControls === true}
+                edgeStyle={boot.settings.graphEdgeStyle ?? "curve"}
+                singleFocus={boot.settings.graphSingleFocus === true}
+                onOpen={openFile}
+                onMore={() => fetchFiles(query, true)}
+                hasMore={results.hasMore}
+                loading={loading}
+                onAdd={() => chooseImport()}
+                filtered={
+                  hasFilterConditions(query) || !!query.text || query.scope !== "all"
+                }
+                onReset={resetFilters}
+              />
+              <div className="workspace-floating-actions">
+                {selected.length > 0 && (
+                  <div className="selection-actions floating-batch-actions" role="toolbar" aria-label={ui("批量操作")}>
+                    <span className="batch-count">{tf("已选 {0} 项", selected.length)}</span>
+                  <WarmTooltip text={ui("加入项目")}>
+                    <button
+                      className="icon-button"
+                      aria-label={ui("加入项目")}
+                      disabled={busy || selectedFiles.length === 0}
+                      onClick={() =>
+                        void flush()
+                          .then(() => setWorkspacePage("projects"))
+                          .catch((e) => tell(message(e), true))
+                      }
+                    >
+                      <FolderKanban size={16} />
+                    </button>
+                  </WarmTooltip>
+                  <WarmTooltip
+                    text={
+                      selectedFiles.length > 0 &&
+                      selectedFiles.every((f) => f.favorite)
+                        ? ui("取消收藏")
+                        : ui("收藏")
+                    }
+                  >
+                    <button
+                      className="icon-button"
+                      aria-label={
+                        selectedFiles.length > 0 &&
+                        selectedFiles.every((f) => f.favorite)
+                          ? ui("取消收藏")
+                          : ui("收藏")
+                      }
+                      disabled={busy || selected.length === 0}
+                      onClick={() =>
+                        run(() =>
+                          updateFiles("files.favorite", {
+                            value: !selectedFiles.every((f) => f.favorite),
+                          }),
+                        )
+                      }
+                    >
+                      <Star
+                        size={16}
+                        fill={
+                          selectedFiles.length > 0 &&
+                          selectedFiles.every((f) => f.favorite)
+                            ? "currentColor"
+                            : "none"
+                        }
+                      />
+                    </button>
+                  </WarmTooltip>
+                  <WarmTooltip text={ui("导出资料包")}>
+                    <button
+                      className="icon-button"
+                      aria-label={ui("导出资料包")}
+                      disabled={busy || selected.length === 0}
+                      onClick={() => {
+                        void run(async () => {
+                          await flush();
+                          setTransferIds(selectedFiles.map((f) => f.id));
+                          setTransferMode("export");
+                        });
+                      }}
+                    >
+                      <PackageOpen size={16} />
+                    </button>
+                  </WarmTooltip>
+                  <WarmTooltip text={ui("移除")}>
+                    <button
+                      className="icon-button"
+                      aria-label={ui("移除")}
+                      disabled={busy || selected.length === 0}
+                      onClick={remove}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </WarmTooltip>
+                  </div>
+                )}
+                <button
+                  className="tag-fab"
+                  aria-label={ui("添加标签悬浮按钮")}
+                  data-tooltip={
+                    selectedFiles.length
+                      ? tf("为 {0} 个文件添加标签", selectedFiles.length)
+                      : ui("新建标签")
+                  }
+                  onClick={() => setModal("quick-tag")}
+                  disabled={busy}
+                >
+                  <Plus size={21} />
+                  <span>{ui("添加标签")}</span>
+                  {selectedFiles.length > 0 && <small>{selectedFiles.length}</small>}
+                </button>
+              </div>
+            </div>
+          </WorkspaceFileColumn>
+          {!projectsOpen && inspectorPane}
+        </div>
+        <footer
+          className="statusbar"
+          hidden={workspacePage !== "files"}
+        >
+          <button
+            className="task-entry"
+            onClick={() => setModal("tasks")}
+            aria-label={ui("查看后台任务")}
+          >
+            {tasks?.transfer.busy ? (
+              <LoaderCircle size={13} className="spin" />
+            ) : (
+              <Clock3 size={13} />
+            )}
+            {tasks?.transfer.busy ? tasks.transfer.phase : ui("任务")}
+            {!!tasks?.ai.failed && (
+              <small>
+                {tasks.ai.failed} {ui("失败")}
+              </small>
+            )}
+          </button>
+          {boot.notice && (
+            <button
+              className="recovery-entry"
+              onClick={() => setModal("recovery")}
+            >
+              {ui("恢复提示")}
+            </button>
+          )}
+          <span>
+            {job && !job.done ? (
+              <>
+                <LoaderCircle size={13} className="spin" />
+                {ui("正在加入 · 已处理")}
+                {job.processed} {ui("个")}
+                <button onClick={() => run(() => api("import.cancel"))}>
+                  {ui("取消")}
+                </button>
+              </>
+            ) : job ? (
+              <>
+                <Check size={13} />
+                {job.cancelled ? ui("已停止加入") : ui("加入完成")}{" "}
+                {ui("· 新增")}
+                {job.added} {ui("个")}
+                <button onClick={() => setModal("import")}>
+                  {ui("查看详情")}
+                </button>
+              </>
+            ) : (
+              <>{boot.settings.ai?.enabled ? ui("AI 自动标注已开启") : ""}</>
+            )}
+          </span>
+          <span>
+            {ui("Ctrl 多选")}
+            <span className="separator">·</span>
+            {ui("Space 预览")}
+            <span className="separator">·</span>
+            {ui("Ctrl A 全选 / 取消全选 · Ctrl Z 撤销")}
+          </span>
+        </footer>
+      </main>
+      {modal === "quick-tag" && (
+        <Modal title={ui("添加标签")} onClose={() => setModal("")}>
+          <QuickTagPanel
+            tags={boot.tags}
+            count={selectedFiles.length}
+            onApply={async (name) => {
+              if (selectedFiles.length) await createAndTag(name);
+              else {
+                await api("tag.create", { name });
+                await refresh();
+              }
+              if (!selectedFiles.length) tell(msg("已创建标签「{0}」", name));
+              setModal("");
+            }}
+            onManage={() => {
+              setEditingTag(undefined);
+              setModal("tags");
+            }}
+          />
         </Modal>
+      )}
+      {dragging && (
+        <div className="drop-overlay">
+          <div>
+            <FolderInput size={48} />
+            <h2>{ui("松手，加入文件库")}</h2>
+            <></>
+          </div>
+        </div>
       )}
       {aliasSource && (
         <TagAliases
@@ -2591,7 +2821,7 @@ export default function App() {
             setImportSemanticIds([]);
             setModal("");
           }}
-          onConfigure={() => setModal("settings")}
+          onConfigure={() => openSettings("search")}
           onStarted={() => {
             setImportSemanticIds([]);
             setModal("");
@@ -2603,22 +2833,16 @@ export default function App() {
         <SemanticSearch
           query={{ ...query, text: search }}
           onClose={() => setModal("")}
-          onConfigure={() => setModal("settings")}
-          onApply={(q) => {
-            setSearch(q.text);
-            setQuery(q);
-            setSearchExpanded(true);
+          onConfigure={() => openSettings("search")}
+          onApply={(next) => {
+            setSearch(next.text);
+            setQuery(next);
+            setSearchClosing(false);
+            setSearchExpanded(!!next.text);
           }}
         />
       )}
       {modal === "watch" && <WatchFolders onClose={() => setModal("")} />}
-      {modal === "ai-review" && (
-        <AiReview
-          onClose={() => setModal("")}
-          onChanged={refresh}
-          onConfigure={() => setModal("settings")}
-        />
-      )}
       {modal === "repair" && (
         <PathRepair
           onClose={() => setModal("")}
@@ -2643,66 +2867,6 @@ export default function App() {
             await refresh();
           }}
         />
-      )}
-      {modal === "settings" && (
-        <Modal
-          title={ui("偏好设置")}
-          onClose={() =>
-            setModal(importSemanticIds.length ? "import-semantic" : "")
-          }
-        >
-          <SettingsPanel
-            onHelp={() => {
-              setModal("");
-              setGuideRequest((value) => value + 1);
-            }}
-            boot={boot}
-            theme={theme}
-            setTheme={(s) => {
-              setTheme(s);
-              setSetting("theme", s);
-            }}
-            onAppearanceChange={(key, value) => setSetting(key, value)}
-            showColumnControls={boot.settings.showColumnControls === true}
-            setShowColumnControls={(value) =>
-              setSetting("showColumnControls", value)
-            }
-            density={density}
-            setDensity={(s) => {
-              setDensity(s);
-              setSetting("density", s);
-            }}
-            onPackageExport={() => {
-              void run(async () => {
-                await flush();
-                setModal("");
-                setTransferIds([]);
-                setTransferMode("export");
-              });
-            }}
-            onPackageImport={() => {
-              setModal("");
-              setTransferIds([]);
-              setTransferMode("import");
-            }}
-            onWatch={() => setModal("watch")}
-            onRepair={() => {
-              setModal("repair");
-            }}
-            onBackup={backup}
-            onRestore={restore}
-            onClear={() =>
-              run(async () => {
-                await api("cache.clear");
-                clearPreviews();
-                redraw((x) => x + 1);
-              }, ui("预览缓存已清理"))
-            }
-            onData={() => run(() => api("data.reveal"))}
-            onDiagnostics={() => setModal("diagnostics")}
-            busy={busy}
-          />
-        </Modal>
       )}
       {modal === "import" && job && (
         <Modal title={ui("文件加入详情")} onClose={() => setModal("")}>

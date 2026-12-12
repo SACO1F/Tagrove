@@ -5,6 +5,7 @@ import { api, type LocalFile, message } from "./api";
 import { t as ui } from "./i18n";
 import { GlideSelect } from "./GlideSelect";
 import { PdfReader } from "./PdfReader";
+import { readerLocation } from "./search/anchors";
 import "./office-layout.css";
 type Engine = { engine: string; kind: string };
 const names: Record<string, string> = {
@@ -23,7 +24,13 @@ export function OfficeLayout({
 }) {
   const [engines, setEngines] = useState<Engine[]>([]),
     [engine, setEngine] = useState(""),
-    [mode, setMode] = useState("layout"),
+    [mode, setMode] = useState(() => {
+      const target = file.contentMatch?.anchor && readerLocation(file);
+      const hasLocation =
+        (target?.kind === "word" && /^docx$/i.test(file.extension)) ||
+        (target?.kind === "sheet" && /^xlsx$/i.test(file.extension));
+      return children && hasLocation ? "content" : "layout";
+    }),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [attempt, setAttempt] = useState(0);
@@ -129,7 +136,7 @@ export function OfficeLayout({
         ) : (
           children ||
           (engine && legacyContent?.(engine)) || (
-            <p>{ui("请先选择可用预览引擎")}</p>
+            <></>
           )
         )
       ) : loading && !engine ? (

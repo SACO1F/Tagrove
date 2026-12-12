@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "modelRevision": "36e679e65c2a2fead755ae21162091293ad37834",
+  "sourceRevision": "31863c707501bf1605d36842f43deb78793dbc5d",
+  "assets": [
+    {
+      "path": "config.json",
+      "url": "https://huggingface.co/OFA-Sys/chinese-clip-vit-base-patch16/resolve/36e679e65c2a2fead755ae21162091293ad37834/config.json",
+      "sha256": "97850313ab34f4fdeed3a7886b4db8b209a842a48d1cbda079abd071d12c7a2f",
+      "bytes": 3008
+    },
+    {
+      "path": "preprocessor_config.json",
+      "url": "https://huggingface.co/OFA-Sys/chinese-clip-vit-base-patch16/resolve/36e679e65c2a2fead755ae21162091293ad37834/preprocessor_config.json",
+      "sha256": "0e00af244b402c34f92898e2ba68359762ad3788e087b2a0e4d575512f388ea9",
+      "bytes": 342
+    },
+    {
+      "path": "vocab.txt",
+      "url": "https://huggingface.co/OFA-Sys/chinese-clip-vit-base-patch16/resolve/36e679e65c2a2fead755ae21162091293ad37834/vocab.txt",
+      "sha256": "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c",
+      "bytes": 109540
+    },
+    {
+      "path": "README.md",
+      "url": "https://huggingface.co/OFA-Sys/chinese-clip-vit-base-patch16/resolve/36e679e65c2a2fead755ae21162091293ad37834/README.md",
+      "sha256": "c2a74a9831e9620d829678ca4e25c9c309c91945b635f95d77393ed7c634abbd",
+      "bytes": 7700
+    },
+    {
+      "path": "pytorch_model.bin",
+      "url": "https://huggingface.co/OFA-Sys/chinese-clip-vit-base-patch16/resolve/36e679e65c2a2fead755ae21162091293ad37834/pytorch_model.bin",
+      "sha256": "7b7b583c210c867410bc6bdb8a55fe14eec62999e0a9ea31ff222dc501f9cfbe",
+      "bytes": 753177983
+    }
+  ],
+  "referenceFiles": {
+    "bert_tokenizer.py.reference": "584f8572b41900c5b138853e1d64d3c89d788bbc346faed84728346e7c2e0d74",
+    "MIT-LICENSE.txt.reference": "aaaac89467b2ed90ff9dedb180c43a9007b96cab2396ae5991568fc1940a49b6",
+    "pytorch_to_onnx.py.reference": "895307427981dcfc8a6725805bb7f5b7fc0b1e7fa17f5021720564412ca45c90",
+    "utils.py.reference": "a14ba360b0be9f364c5135653ae079429dcf8c6fb87d522deb74aa3ea346b959"
+  },
+  "apacheLicenseSha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  "exportDependencies": {
+    "transformers": "4.57.1",
+    "onnx": "1.19.1",
+    "torch": "2.14.1+cpu"
+  },
+  "runtimeBasePackSha256": "a7661827c6bf9183d70b1e4f7d7c7274a2107f33a207f6b8ede66c32d910c488"
+}

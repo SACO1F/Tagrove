@@ -1,3 +1,6 @@
+import "./ocr.css";
+import type { OcrDocument, OcrLine } from "./ocr";
+import { ViewingBoundary } from "./ViewingHistory";
 import { WebBrowser } from "./WebBrowser";
 import { OfficeLayout } from "./OfficeLayout";
 import { WebContent } from "./WebCapture";
@@ -29,6 +32,7 @@ import {
   type ZoomPoint,
 } from "./ReaderZoom";
 import { ZoomFrame } from "./ZoomFrame";
+import { anchorMatchesFile, toUtf16 } from "./search/anchors";
 
 import {
   ReadingState,
@@ -94,6 +98,8 @@ function TextReader({
   );
   const textScroll = useRef<HTMLTextAreaElement>(null);
   const plainScroll = useRef<HTMLPreElement>(null);
+  const quoteMark = useRef<HTMLElement>(null);
+  const [showRenderedMarkdown, setShowRenderedMarkdown] = useState(false);
   const caret = useReadingPosition();
   useLayoutEffect(() => {
     const el = textScroll.current;
@@ -110,11 +116,40 @@ function TextReader({
   }, [editing, editable, !!document]);
 
   useReadingScroll(textScroll, "textEdit", editing && editable && !!document);
+  const anchor = markdown && editable ? undefined : file.contentMatch?.anchor;
+  const quoteRange = useMemo(() => {
+    if (
+      !document ||
+      document.text !== document.saved ||
+      document.revision !== file.revision ||
+      anchor?.target.kind !== "text" ||
+      !anchorMatchesFile(anchor, file)
+    )
+      return undefined;
+    try {
+      const range = toUtf16(document.text, anchor.range);
+      if (document.text.slice(range.start, range.end) === anchor.quote)
+        return range;
+    } catch {
+      // An indexed range that cannot be mapped to the reader text is not a location.
+    }
+  }, [anchor, document, file.id, file.revision, file.identity]);
+  const showMarkdownSource =
+    markdown && !!quoteRange && !showRenderedMarkdown;
   useReadingScroll(
     plainScroll,
-    "textRead",
-    (!editing || !editable) && !!document,
+    markdown ? "markdownSource" : "textRead",
+    !!document && (!markdown || showMarkdownSource),
   );
+  useLayoutEffect(() => {
+    const mark = quoteMark.current;
+    if (!quoteRange || !mark) return;
+    // Apply the explicit location after the saved reading position is restored.
+    const frame = requestAnimationFrame(() => {
+      mark.scrollIntoView({ block: "center", inline: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [quoteRange, showMarkdownSource]);
   const [error, setError] = useState(""),
     [saving, setSaving] = useState(() => savingFiles.has(file.id)),
     [attempt, setAttempt] = useState(0),
@@ -257,6 +292,29 @@ function TextReader({
               {ui("编辑")}
             </button>
           </div>
+        ) : markdown && quoteRange ? (
+          <div
+            className="reader-control-group reader-mode-control"
+            role="group"
+            aria-label={ui("Markdown 阅读模式")}
+          >
+            <button
+              className="button quiet"
+              aria-pressed={showMarkdownSource}
+              onClick={() => setShowRenderedMarkdown(false)}
+            >
+              <Code size={14} />
+              {ui("Markdown 源码")}
+            </button>
+            <button
+              className="button quiet"
+              aria-pressed={showRenderedMarkdown}
+              onClick={() => setShowRenderedMarkdown(true)}
+            >
+              <Eye size={14} />
+              {ui("阅读")}
+            </button>
+          </div>
         ) : (
           <span>{markdown ? ui("Markdown · 阅读") : ui("文本 · UTF-8")}</span>
         )}
@@ -353,15 +411,29 @@ function TextReader({
             }
           }}
         />
-      ) : markdown ? (
+      ) : markdown && !showMarkdownSource ? (
         <ZoomFrame
           title={ui("Markdown 阅读内容")}
           document={rendered}
           stateKey="markdown"
         />
       ) : (
-        <pre ref={plainScroll} className="document-plain-text">
-          {document.text || ui("（空文件）")}
+        <pre
+          ref={plainScroll}
+          className="document-plain-text"
+          aria-label={showMarkdownSource ? ui("Markdown 源码") : undefined}
+        >
+          {quoteRange ? (
+            <>
+              {document.text.slice(0, quoteRange.start)}
+              <mark ref={quoteMark}>
+                {document.text.slice(quoteRange.start, quoteRange.end)}
+              </mark>
+              {document.text.slice(quoteRange.end)}
+            </>
+          ) : (
+            document.text || ui("（空文件）")
+          )}
         </pre>
       )}
     </section>
@@ -375,6 +447,94 @@ function ImageReader({ file }: { file: LocalFile }) {
     [panY, setPanY] = useReadingValue<number>("imagePanY", 0),
     [natural, setNatural] = useState({ w: 1, h: 1 }),
     [size, setSize] = useState({ w: 300, h: 300 });
+  const [ocrDoc, setOcrDoc] = useState<OcrDocument>(),
+    [ocrHit, setOcrHit] = useState<OcrLine>(),
+    [ocrError, setOcrError] = useState(""),
+    [ocrBusy, setOcrBusy] = useState(false);
+  const ocrFileKey = useRef("");
+  ocrFileKey.current = `${file.id}:${file.revision}:${file.identity}`;
+  const selectedOcr = useRef<OcrLine | undefined>(undefined);
+  async function selectOcr(line: OcrLine) {
+    setOcrError("");
+    try {
+      const checked = await api<OcrLine>("ocr.resolve", line.token);
+      if (
+        ocrFileKey.current !==
+        `${line.token.fileId}:${line.token.revision}:${line.token.identity}`
+      )
+        return;
+      selectedOcr.current = checked;
+      setOcrHit(checked);
+      setZoom("page");
+      setPanX(0);
+      setPanY(0);
+    } catch (e) {
+      if (
+        ocrFileKey.current !==
+        `${line.token.fileId}:${line.token.revision}:${line.token.identity}`
+      )
+        return;
+      selectedOcr.current = undefined;
+      setOcrHit(undefined);
+      setOcrError(message(e));
+    }
+  }
+  useEffect(() => {
+    let alive = true;
+    selectedOcr.current = undefined;
+    setOcrHit(undefined);
+    setOcrDoc(undefined);
+    setOcrError("");
+    const load = async () => {
+      try {
+        const d = await api<OcrDocument>("ocr.document", { fileId: file.id });
+        if (alive) setOcrDoc(d);
+      } catch {
+        if (alive) setOcrDoc(undefined);
+      }
+      if (selectedOcr.current) {
+        try {
+          const line = await api<OcrLine>(
+            "ocr.resolve",
+            selectedOcr.current.token,
+          );
+          if (alive) setOcrHit(line);
+        } catch (e) {
+          if (alive) {
+            setOcrHit(undefined);
+            setOcrError(message(e));
+            selectedOcr.current = undefined;
+          }
+        }
+      }
+    };
+    void load();
+    if (file.contentMatch?.ocr) void selectOcr(file.contentMatch.ocr);
+    const timer = setInterval(() => void load(), 1500);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [
+    file.id,
+    file.revision,
+    file.identity,
+    file.contentMatch?.ocr?.token.bodyHash,
+    file.contentMatch?.ocr?.token.jobId,
+    file.contentMatch?.ocr?.token.generation,
+  ]);
+  async function runOcr() {
+    if (ocrBusy) return;
+    setOcrBusy(true);
+    setOcrError("");
+    try {
+      await api("ocr.enqueue", { ids: [file.id] });
+    } catch (e) {
+      setOcrError(message(e));
+    } finally {
+      setOcrBusy(false);
+    }
+  }
   const pan = { x: panX, y: panY };
   const setPan = (
     value:
@@ -491,6 +651,58 @@ function ImageReader({ file }: { file: LocalFile }) {
           label={ui("图片")}
           disabled={!data}
         />
+        <button
+          className="button"
+          aria-disabled={ocrBusy}
+          onClick={() => void runOcr()}
+        >
+          {ui("识别此图片")}
+        </button>
+      </div>
+      <div className="ocr-reader-summary">
+        {ocrError ? (
+          <p role="alert" className="tag-form-error">
+            {ocrError}
+          </p>
+        ) : null}
+        {ocrDoc ? (
+          <details>
+            <summary>
+              {tf("图片 OCR 文字 · {0} 行", ocrDoc.lines.length)}
+            </summary>
+            <></>
+            {ocrDoc.empty ? (
+              <></>
+            ) : null}
+            <div className="ocr-lines">
+              {ocrDoc.lines.slice(0, 200).map((line) => (
+                <button
+                  key={line.token.line}
+                  className="ocr-line"
+                  aria-pressed={ocrHit?.token.line === line.token.line}
+                  onClick={() => void selectOcr(line)}
+                >
+                  <span>{line.text}</span>
+                  <small>
+                    {tf("识别置信值 {0}", line.confidence.toFixed(2))}
+                    {line.lowConfidence ? ui(" · 请核对原图") : ""}
+                  </small>
+                </button>
+              ))}
+            </div>
+            {ocrDoc.lines.length > 200 ? (
+              <></>
+            ) : null}
+          </details>
+        ) : (
+          <></>
+        )}
+        {ocrHit ? (
+          <p role="status">
+            {tf("OCR 定位：{0}", ocrHit.text)} ·{" "}
+            {tf("识别置信值 {0}", ocrHit.confidence.toFixed(2))}
+          </p>
+        ) : null}
       </div>
       <div
         className="image-content-viewport"
@@ -544,27 +756,49 @@ function ImageReader({ file }: { file: LocalFile }) {
               height: Math.max(size.h + 24, natural.h * scale + 24),
             }}
           >
-            <img
-              src={`data:image/png;base64,${data}`}
-              alt={file.name}
-              draggable={false}
+            <div
+              className="ocr-image-layer"
               style={{
+                position: "relative",
                 width: natural.w * scale,
                 height: natural.h * scale,
                 transform: `translate(${pan.x}px,${pan.y}px)`,
               }}
-              onDoubleClick={() => {
-                zoomAnchor.current = undefined;
-                setPan({ x: 0, y: 0 });
-                setZoom((z) => (typeof z === "number" ? "auto" : 100));
-              }}
-              onLoad={(e) =>
-                setNatural({
-                  w: e.currentTarget.naturalWidth,
-                  h: e.currentTarget.naturalHeight,
-                })
-              }
-            />
+            >
+              <img
+                src={`data:image/png;base64,${data}`}
+                alt={file.name}
+                draggable={false}
+                style={{
+                  width: natural.w * scale,
+                  height: natural.h * scale,
+                }}
+                onDoubleClick={() => {
+                  zoomAnchor.current = undefined;
+                  setPan({ x: 0, y: 0 });
+                  setZoom((z) => (typeof z === "number" ? "auto" : 100));
+                }}
+                onLoad={(e) =>
+                  setNatural({
+                    w: e.currentTarget.naturalWidth,
+                    h: e.currentTarget.naturalHeight,
+                  })
+                }
+              />
+              {ocrHit ? (
+                <div
+                  role="img"
+                  aria-label={ui("OCR 命中区域")}
+                  className="ocr-hit-region"
+                  style={{
+                    left: `${ocrHit.rect.x * 100}%`,
+                    top: `${ocrHit.rect.y * 100}%`,
+                    width: `${ocrHit.rect.width * 100}%`,
+                    height: `${ocrHit.rect.height * 100}%`,
+                  }}
+                />
+              ) : null}
+            </div>
           </div>
         )}
       </div>
@@ -659,10 +893,10 @@ function PresentationReader({
               />
             ))}
             {!slide?.paragraphs.length && !slide?.images.length && (
-              <p>{ui("此页没有可显示的文字或图片")}</p>
+              <></>
             )}
             {!!slide?.omittedImages && (
-              <p className="subtle">{ui("部分图片暂不支持预览")}</p>
+              <></>
             )}
           </article>
         </div>
@@ -743,7 +977,7 @@ function ContentReaderBody({
   );
 }
 
-export function ContentReader(props: {
+function ObservedContentReader(props: {
   file: LocalFile;
   onSaved: (undoId?: string) => void;
   editable?: boolean;
@@ -771,5 +1005,15 @@ export function ContentReader(props: {
     <ReadingState key={`${f.id}:${f.revision}:${f.identity}`} file={f}>
       <ContentReaderBody {...props} />
     </ReadingState>
+  );
+}
+
+export function ContentReader(
+  props: Parameters<typeof ObservedContentReader>[0],
+) {
+  return (
+    <ViewingBoundary file={props.file}>
+      <ObservedContentReader {...props} />
+    </ViewingBoundary>
   );
 }

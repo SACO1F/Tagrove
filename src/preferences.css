@@ -1,0 +1,84 @@
+.preferences-modal {
+  width: min(820px, calc(100vw - 32px));
+}
+.preferences-content {
+  display: grid;
+  gap: 16px;
+  overflow: auto;
+  max-height: 76vh;
+}
+.preferences-content :is(p, h3) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.preferences-content label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.preferences-content :is(input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+}
+.preferences-content .glide-select-trigger {
+  width: 100%;
+  min-width: 0;
+}
+.preferences-content .glide-select-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.preferences-content textarea {
+  resize: vertical;
+}
+.preference-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+}
+.preference-editor {
+  display: grid;
+  gap: 12px;
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
+}
+.preference-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.preference-actions h3 {
+  margin-inline-end: auto;
+}
+.preference-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.preference-list li {
+  display: grid;
+  gap: 12px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.preference-list :is(span, small) {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.preference-list p {
+  white-space: pre-wrap;
+}
+.preference-reset {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+@media (max-width: 600px) {
+  .preference-fields {
+    grid-template-columns: 1fr;
+  }
+}

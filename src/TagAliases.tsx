@@ -103,11 +103,7 @@ export function TagAliases({
             }}
           />
         </label>
-        <p className="muted">
-          {ui(
-            "最多 20 个别名。搜索或输入别名时使用同一个规范标签，文件上只显示规范名称。",
-          )}
-        </p>
+        <></>
         {preview && (
           <div className="merge-summary" aria-label={ui("别名变更预览")}>
             <strong>

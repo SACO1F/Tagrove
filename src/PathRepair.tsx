@@ -145,11 +145,7 @@ export function PathRepair({
       <div className="modal-content path-repair">
         {!result && (
           <>
-            <p className="muted">
-              {ui(
-                "文件夹改名、移动或换盘后，重新定位文件并保留标注。只更新拾签记录。",
-              )}
-            </p>
+            <></>
             {(["old", "new"] as const).map((target) => (
               <label className="repair-root" key={target}>
                 <span>{target === "old" ? ui("旧目录") : ui("新目录")}</span>
@@ -346,7 +342,7 @@ export function PathRepair({
                   </div>
                 );
               })}
-              {!rows.length && <p className="muted">{ui("此分类没有结果")}</p>}
+              {!rows.length && <></>}
             </div>
             {rows.length > 25 && (
               <div className="repair-pages">
@@ -384,20 +380,14 @@ export function PathRepair({
               </label>
             }
             {
-              <p className="subtle">
-                {ui("目录条件会整体映射；未修复记录仍保留旧路径。")}
-              </p>
+              <></>
             }
             {plan.warnings.map((w) => (
               <p className="subtle" key={w}>
                 {w}
               </p>
             ))}
-            <p className="subtle">
-              {ui(
-                "普通标签、备注与收藏保留；文件夹标签按现有设置更新。可在工作台撤销本轮修复。",
-              )}
-            </p>
+            <></>
           </>
         )}
         {result && (
@@ -412,9 +402,7 @@ export function PathRepair({
                 ? tf("已同步 {0} 个保存筛选", result.collections)
                 : ui("标注、备注与收藏保留")}
             </span>
-            <p className="subtle">
-              {ui("原文件没有搬动。可在当前会话中撤销。")}
-            </p>
+            <></>
           </div>
         )}
         {error && (

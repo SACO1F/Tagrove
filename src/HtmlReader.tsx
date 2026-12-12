@@ -84,13 +84,13 @@ export function HtmlReader({ file }: { file: LocalFile }) {
             {ui("源码")}
           </button>
         </div>
-        <span className="subtle">{ui("脚本和外部资源已禁用")}</span>
+        <></>
       </div>
       {error ? (
         <div className="pdf-message" role="alert">
           <AlertCircle size={24} />
           <span>{error}</span>
-          <small>{ui("可以使用下方按钮打开原文件")}</small>
+          <></>
         </div>
       ) : text === undefined ? (
         <div className="pdf-message" role="status">

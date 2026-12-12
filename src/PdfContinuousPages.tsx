@@ -1,3 +1,4 @@
+import type { OcrLine } from "./ocr";
 import { pdfEngine } from "./pdf";
 import { t as ui, tf } from "./i18n";
 import {
@@ -46,6 +47,7 @@ function scaledSize(
 /** Only visible pages and their immediate neighbours allocate canvases. */
 export function PdfContinuousPages({
   doc,
+  ocrHit,
   viewport,
   navigation,
   width,
@@ -55,6 +57,7 @@ export function PdfContinuousPages({
   initial = { index: 0, fraction: 0 },
   onPosition,
 }: {
+  ocrHit?: OcrLine;
   doc: PDFDocumentProxy;
   viewport: RefObject<HTMLDivElement | null>;
   navigation: RefObject<PdfScrollHandle | null>;
@@ -286,6 +289,7 @@ export function PdfContinuousPages({
         >
           <PdfPage
             doc={doc}
+            ocrHit={ocrHit?.page === item.index + 1 ? ocrHit : undefined}
             page={item.index + 1}
             width={width}
             height={height}
@@ -317,6 +321,7 @@ export function PdfContinuousPages({
 
 function PdfPage({
   doc,
+  ocrHit,
   page,
   width,
   height,
@@ -324,6 +329,7 @@ function PdfPage({
   estimate,
   onSize,
 }: {
+  ocrHit?: OcrLine;
   doc: PDFDocumentProxy;
   page: number;
   width: number;
@@ -436,6 +442,19 @@ function PdfPage({
       aria-label={tf("PDF 第 {0} 页", page)}
     >
       <div ref={host} className="pdf-page-raster" />
+      {ready && ocrHit && (
+        <div
+          className="ocr-hit-region"
+          role="img"
+          aria-label={ui("OCR 命中区域")}
+          style={{
+            left: `${ocrHit.rect.x * 100}%`,
+            top: `${ocrHit.rect.y * 100}%`,
+            width: `${ocrHit.rect.width * 100}%`,
+            height: `${ocrHit.rect.height * 100}%`,
+          }}
+        />
+      )}
       {error ? (
         <div className="pdf-page-message" role="alert">
           <AlertCircle size={20} />

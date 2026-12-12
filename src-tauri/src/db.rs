@@ -12,23 +12,19 @@ fn body_condition(terms: &[String], any: bool) -> (String, Vec<SqlValue>) {
     let mut args = vec![];
     let mut parts = vec![];
     for term in terms {
-        let mut condition = String::new();
+        let mut native = String::new();
         if term.chars().count() >= 3 {
-            condition.push_str(
-                "d.rowid IN (SELECT rowid FROM search.body_fts WHERE body_fts MATCH ?) AND ",
-            );
+            native.push_str("(EXISTS(SELECT 1 FROM search.chunks c JOIN search.chunk_control g ON c.generation=g.active WHERE c.file_id=d.id AND c.revision=d.revision AND c.identity=d.identity AND c.parser_version=d.parser AND c.rowid IN (SELECT rowid FROM search.chunk_fts WHERE chunk_fts MATCH ?)) OR d.rowid IN (SELECT rowid FROM search.body_fts WHERE body_fts MATCH ?)) AND ");
+            args.push(sv(crate::search::fts_phrase(term)));
             args.push(sv(crate::search::fts_phrase(term)));
         }
-        condition.push_str("instr(d.body_key,?)>0");
+        native.push_str("instr(d.body_key,?)>0");
         args.push(sv(term));
-        parts.push(format!("({condition})"));
+        args.push(sv(term));
+        parts.push(format!("(EXISTS(SELECT 1 FROM search.docs d WHERE d.id=f.id AND d.state='done' AND d.parser=3 AND d.revision=f.revision AND d.identity=f.identity AND d.path=f.path AND {} AND ({native})) OR EXISTS(SELECT 1 FROM ocrcache.pdf_pages p JOIN ocrcache.jobs j ON j.file_id=p.job_file_id WHERE p.file_id=f.id AND {} AND instr(p.body_key,?)>0))",crate::ocr::VALID_DOC_SQL,crate::ocr::pdf::CURRENT_SQL));
     }
-    let expression = if parts.is_empty() {
-        "1".into()
-    } else {
-        parts.join(if any { " OR " } else { " AND " })
-    };
-    (format!("(f.status='available' AND EXISTS(SELECT 1 FROM search.docs d WHERE d.id=f.id AND d.state='done' AND d.parser=3 AND d.revision=f.revision AND d.identity=f.identity AND d.path=f.path AND ({expression})))"),args)
+    let expression=if parts.is_empty(){"1".into()}else{parts.join(if any {" OR "}else{" AND "})};
+    (format!("(f.status='available' AND ({expression}))"),args)
 }
 const FILE_COLUMNS: &str = "f.id,f.path,f.parent,f.name,f.extension,f.kind,f.bytes,f.modified,f.added,f.status,f.error,f.favorite,f.version,f.note,f.note_version,f.revision,f.identity,f.web_source";
 
@@ -48,10 +44,12 @@ pub struct Undo {
     pub guards: Vec<Guard>,
 }
 pub struct Store {
+    pub viewing:crate::memory_events::Tracker,
     pub conn: Connection,
     pub root: PathBuf,
     pub undo: Vec<Undo>,
     pub recovery_notice: String,
+    pub embedding_cache: crate::embedding_store::MatrixCache,
 }
 pub fn sv(s: impl Into<String>) -> SqlValue {
     SqlValue::Text(s.into())
@@ -125,7 +123,7 @@ impl Store {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .map_err(sql_err)?;
-        if version > 7 {
+        if version > CURRENT_SCHEMA_VERSION {
             return Err(err(
                 "VERSION_UNSUPPORTED",
                 "资料库由较新版本创建，请升级拾签",
@@ -221,6 +219,42 @@ impl Store {
         }
         crate::capture::migrate(&conn)?;
         crate::reader_state::migrate(&conn)?;
+        crate::auto_tags::normalize_legacy_manual_metadata(&conn,root)?;
+        let project_version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0)).map_err(sql_err)?;
+        if project_version == 7 {
+            let backups = root.join("backups");
+            std::fs::create_dir_all(&backups).map_err(|e| err("STORAGE_ERROR", e))?;
+            let snapshot = backups.join("before-projects-schema-v7.sqlite");
+            if !snapshot.exists() {
+                let temporary = tempfile::NamedTempFile::new_in(&backups).map_err(|e| err("STORAGE_ERROR", e))?;
+                let mut target = Connection::open(temporary.path()).map_err(sql_err)?;
+                rusqlite::backup::Backup::new(&conn, &mut target).map_err(sql_err)?.run_to_completion(64, std::time::Duration::from_millis(1), None).map_err(sql_err)?;
+                validate_database(&target)?;
+                target.close().map_err(|(_, e)| sql_err(e))?;
+                temporary.as_file().sync_all().map_err(|e| err("STORAGE_ERROR", e))?;
+                temporary.persist_noclobber(&snapshot).map_err(|e| err("STORAGE_ERROR", e))?;
+            }
+        }
+        crate::projects::migrate(&conn)?;
+        crate::memory_events::migrate_with_backup(&conn,root)?;
+        crate::evidence_refs::migrate_with_backup(&conn,root)?;
+        crate::boards_store::migrate_with_backup(&conn,root)?;
+        crate::boards_history::migrate_with_backup(&conn,root)?;
+        crate::questions::migrate_with_backup(&conn,root)?;
+        crate::question_matches::migrate_with_backup(&conn,root)?;
+        crate::question_findings::migrate_with_backup(&conn,root)?;
+        crate::question_schedule::migrate_with_backup(&conn,root)?;
+        crate::question_feedback::migrate_with_backup(&conn,root)?;
+        crate::research_runs::migrate_with_backup(&conn,root)?;
+        crate::preferences::migrate_with_backup(&conn,root)?;
+        if version == 0 {
+            crate::branches::storage::migrate(&conn)?;
+        } else {
+            crate::branches::storage::migrate_with_backup(&conn, root)?;
+        }
+        crate::branches::operations::migrate(&conn, (version != 0).then_some(root))?;
+        crate::methods::storage::migrate(&conn, (version != 0).then_some(root))?;
+        crate::memory_events::prune(&conn,now())?;
         conn.execute(
             "UPDATE ai_jobs SET status='queued',error='' WHERE status='running'",
             [],
@@ -231,6 +265,8 @@ impl Store {
             root: root.into(),
             undo: vec![],
             recovery_notice: String::new(),
+            embedding_cache: Default::default(),
+            viewing:Default::default(),
         };
         store.recovery_notice = store
             .conn
@@ -246,6 +282,7 @@ impl Store {
         let interrupted_restore = root.join("restore-state.toml").exists();
         if interrupted_restore {
             store.validate()?;
+            crate::memory_events::pause(&store.conn,now())?;
             store.recovery_notice =
                 "检测到上次恢复流程中断，数据库完整性已验证。恢复前备份保留在 backups 目录。"
                     .into();
@@ -265,6 +302,7 @@ impl Store {
         store.recover_transfer()?;
         store.restore_full_folder_names()?;
         crate::search::attach(&store)?;
+        crate::ocr::attach(&store)?;
         crate::semantic::attach(&store)?;
         if interrupted_restore {
             store.rebuild_web_descriptors()?;
@@ -390,6 +428,11 @@ impl Store {
     }
     pub fn bootstrap(&self) -> Result<Value> {
         let (all,inbox,starred,unavailable):(i64,i64,i64,i64)=self.conn.query_row("SELECT COUNT(*),COALESCE(SUM((NOT EXISTS(SELECT 1 FROM file_tags WHERE file_id=f.id) OR EXISTS(SELECT 1 FROM file_tags WHERE file_id=f.id AND source='ai' AND COALESCE(json_extract(ai_meta,'$.confirmed'),0)=0))),0),COALESCE(SUM(favorite),0),COALESCE(SUM(status IN ('missing','offline','inaccessible')),0) FROM files f WHERE removed_at IS NULL",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(sql_err)?;
+        let time = now();
+        let recent: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM files WHERE removed_at IS NULL AND added>=? AND added<=?",
+            params![time.saturating_sub(7 * 24 * 60 * 60 * 1000), time], |r| r.get(0),
+        ).map_err(sql_err)?;
         let mut settings = serde_json::Map::new();
         let mut st = self
             .conn
@@ -404,32 +447,26 @@ impl Store {
         }
         settings.insert("tagGroups".into(), json!(self.tag_groups()?));
         Ok(
-            json!({"semanticEnabled":self.semantic_config()?.enabled,"tags":self.tag_pool()?,"counts":{"all":all,"inbox":inbox,"starred":starred,"unavailable":unavailable,"recent":all},"settings":settings,"undoLabel":self.undo.last().map(|u|u.label.clone()),"undoId":self.undo.last().map(|u|u.id.clone()),"dataPath":self.root.to_string_lossy(),"version":env!("CARGO_PKG_VERSION"),"notice":self.recovery_notice}),
+            json!({"semanticEnabled":self.semantic_config()?.enabled,"tags":self.tag_pool()?,"counts":{"all":all,"inbox":inbox,"starred":starred,"unavailable":unavailable,"recent":recent},"settings":settings,"undoLabel":self.undo.last().map(|u|u.label.clone()),"undoId":self.undo.last().map(|u|u.id.clone()),"dataPath":self.root.to_string_lossy(),"version":env!("CARGO_PKG_VERSION"),"notice":self.recovery_notice}),
         )
     }
     pub fn query(&self, q: &Query) -> Result<Value> {
-        let mut sql = " WHERE f.removed_at IS NULL".to_owned();
-        let mut args: Vec<SqlValue> = vec![];
-        let host = crate::web_reading::host_filter(&q.source_host)?;
-        if !host.is_empty() {
-            sql.push_str(" AND f.web_source<>'' AND (instr(lower(json_extract(f.web_source,'$.url')),?)=1 OR instr(lower(json_extract(f.web_source,'$.url')),?)=1 OR instr(lower(json_extract(f.web_source,'$.url')),?)=1 OR instr(lower(json_extract(f.web_source,'$.url')),?)=1)");
-            for scheme in ["https", "http"] {
-                args.push(sv(format!("{scheme}://{host}/")));
-                args.push(sv(format!("{scheme}://{host}:")));
-            }
-        }
-        if !q.capture_kind.is_empty() {
-            if !["web_page", "web_excerpt", "web_image"].contains(&q.capture_kind.as_str()) {
-                return Err(err("INVALID_FILTER", "采集类型无效"));
-            }
-            sql.push_str(" AND f.web_source<>'' AND json_extract(f.web_source,'$.kind')=?");
-            args.push(sv(&q.capture_kind));
-        }
-        match q.scope.as_str() {
-            "inbox" => sql.push_str(" AND (NOT EXISTS(SELECT 1 FROM file_tags WHERE file_id=f.id) OR EXISTS(SELECT 1 FROM file_tags WHERE file_id=f.id AND source='ai' AND COALESCE(json_extract(ai_meta,'$.confirmed'),0)=0))"),
-            "starred" => sql.push_str(" AND f.favorite=1"),
-            "unavailable" => sql.push_str(" AND f.status IN ('missing','offline','inaccessible')"),
-            _ => {}
+        let (files, total, indexed) = self.query_rows(q, None)?;
+        Ok(
+            json!({"viewHistory":if q.date_basis=="viewed"{Some(crate::memory_events::status(&self.conn)?)}else{None},"files":files,"total":total,"offset":q.offset,"hasMore":(q.offset+files.len())<(total as usize),"localSearch":if q.search_mode=="unified" {json!({"contentEnabled":indexed})} else {Value::Null}}),
+        )
+    }
+    pub(crate) fn query_rows(
+        &self,
+        q: &Query,
+        project_id: Option<&str>,
+    ) -> Result<(Vec<FileRecord>, i64, bool)> {
+        let range = crate::filter_spec::FilterSpec::compile(q)?;
+        let mut sql = range.sql;
+        let mut args = range.args;
+        if let Some(project_id) = project_id {
+            sql.push_str(" AND EXISTS(SELECT 1 FROM project_files pf WHERE pf.project_id=? AND pf.file_id=f.id)");
+            args.push(sv(project_id));
         }
         if let Some(ids) = &q.ranked_ids {
             if ids.is_empty() {
@@ -550,59 +587,6 @@ impl Store {
         } else {
             sql.push_str(&format!(" AND ({metadata_sql})"));
             args.extend(metadata_args.clone());
-        }
-        let include: HashSet<_> = q.include.iter().collect();
-        if include.iter().any(|t| q.exclude.contains(t)) {
-            return Err(err("INVALID_FILTER", "同一标签不能同时包含和排除"));
-        }
-        if !include.is_empty() {
-            sql.push_str(" AND (");
-            for (i, tag) in include.iter().enumerate() {
-                if i > 0 {
-                    sql.push_str(if q.mode == "any" { " OR " } else { " AND " });
-                }
-                sql.push_str("f.id IN (SELECT file_id FROM file_tags WHERE tag_id=?)");
-                args.push(sv((*tag).clone()));
-            }
-            sql.push(')');
-        }
-        for tag in &q.exclude {
-            sql.push_str(
-                " AND NOT EXISTS(SELECT 1 FROM file_tags WHERE file_id=f.id AND tag_id=?)",
-            );
-            args.push(sv(tag.clone()));
-        }
-        if !q.kinds.is_empty() {
-            sql.push_str(" AND f.kind IN (");
-            sql.push_str(&vec!["?"; q.kinds.len()].join(","));
-            sql.push(')');
-            for kind in &q.kinds {
-                args.push(sv(kind.clone()));
-            }
-        }
-        if !q.status.is_empty() {
-            sql.push_str(" AND f.status=?");
-            args.push(sv(q.status.clone()));
-        }
-        if let Some(from) = q.from {
-            sql.push_str(" AND f.modified>=?");
-            args.push(iv(from));
-        }
-        if let Some(to) = q.to {
-            sql.push_str(" AND f.modified<?");
-            args.push(iv(to));
-        }
-        if !q.directory.is_empty() {
-            let p = crate::fsops::canonical_display(Path::new(&q.directory))
-                .unwrap_or(q.directory.clone());
-            if q.recursive {
-                let prefix = format!("{}\\", p.trim_end_matches(['\\', '/']));
-                sql.push_str(" AND (f.parent=? OR substr(f.parent,1,length(?))=?)");
-                args.extend([sv(p), sv(prefix.clone()), sv(prefix)]);
-            } else {
-                sql.push_str(" AND f.parent=?");
-                args.push(sv(p));
-            }
         }
         let total: i64 = self
             .conn
@@ -743,9 +727,7 @@ impl Store {
                 file.search_match = crate::search_quality::explanation(file, q, &body_terms);
             }
         }
-        Ok(
-            json!({"files":files,"total":total,"offset":q.offset,"hasMore":(q.offset+files.len())<(total as usize),"localSearch":if unified {json!({"contentEnabled":indexed})} else {Value::Null}}),
-        )
+        Ok((files, total, indexed))
     }
     pub fn create_tag(&mut self, name: &str) -> Result<Tag> {
         self.create_tag_with_source(name, "manual")
@@ -831,8 +813,15 @@ impl Store {
             "details",
             "galleryColumns",
             "showColumnControls",
+            "previewPreload",
             "tagDropTilt",
+            "closeAction",
             "sidebarCollapsed",
+            "tagIndexCollapsed",
+            "graphPhysicsControls",
+            "graphEdgeStyle",
+            "graphSingleFocus",
+            "visualSearchEnabled",
             "sidebarWidth",
             "inspectorWidth",
             "floatingSize",
@@ -845,6 +834,12 @@ impl Store {
         .contains(&name)
         {
             return Err(err("INVALID_INPUT", "不支持的设置"));
+        }
+        if name == "graphEdgeStyle" && !matches!(v["value"].as_str(), Some("curve" | "straight")) {
+            return Err(err("INVALID_INPUT", "不支持的图谱连线样式"));
+        }
+        if name == "closeAction" && !matches!(v["value"].as_str(), Some("ask" | "background" | "exit")) {
+            return Err(err("INVALID_INPUT", "关闭行为必须为询问、后台运行或退出"));
         }
         if name == "uiFontSize" && !v["value"].as_u64().is_some_and(|n| (12..=16).contains(&n)) {
             return Err(err("INVALID_INPUT", "界面字体大小必须在 12 到 16 之间"));
@@ -880,7 +875,7 @@ impl Store {
         {
             return Err(err("INVALID_INPUT", "分类展开状态无效"));
         }
-        if matches!(name, "showColumnControls" | "tagDropTilt") && !v["value"].is_boolean() {
+        if matches!(name, "showColumnControls" | "tagDropTilt" | "previewPreload") && !v["value"].is_boolean() {
             return Err(err("INVALID_INPUT", "开关设置必须为布尔值"));
         }
         if name == "galleryColumns" && !v["value"].as_u64().is_some_and(|n| (2..=8).contains(&n)) {
@@ -923,7 +918,7 @@ impl Store {
         {
             return Err(err("INVALID_INPUT", "浮窗位置必须为有效的屏幕坐标"));
         }
-        if matches!(name, "sidebarCollapsed" | "folderAutoTagging") && !v["value"].is_boolean() {
+        if matches!(name, "sidebarCollapsed" | "tagIndexCollapsed" | "graphPhysicsControls" | "graphSingleFocus" | "visualSearchEnabled" | "folderAutoTagging") && !v["value"].is_boolean() {
             return Err(err("INVALID_INPUT", "菜单收拢状态必须为布尔值"));
         }
         self.conn.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",params![name,v["value"].to_string()]).map_err(sql_err)?;
@@ -953,12 +948,60 @@ pub fn ensure_performance_indexes(conn: &Connection) -> Result<()> {
     conn.execute_batch("CREATE INDEX IF NOT EXISTS files_parent_fold ON files(parent COLLATE NOCASE); CREATE INDEX IF NOT EXISTS files_size ON files(removed_at,bytes,id); CREATE INDEX IF NOT EXISTS files_dashboard ON files(removed_at,id,favorite,status); CREATE INDEX IF NOT EXISTS files_tag_counts ON files(id,removed_at);").map_err(sql_err)
 }
 
+pub(crate) fn protect_schema_migration(conn: &Connection, root: &std::path::Path, prefix: &str) -> Result<()> {
+    let folder = root.join("backups");
+    std::fs::create_dir_all(&folder).map_err(|e| err("STORAGE_ERROR", e))?;
+    let temp = tempfile::NamedTempFile::new_in(&folder).map_err(|e| err("STORAGE_ERROR", e))?;
+    let mut saved = Connection::open(temp.path()).map_err(sql_err)?;
+    rusqlite::backup::Backup::new(conn, &mut saved)
+        .map_err(sql_err)?
+        .run_to_completion(64, std::time::Duration::from_millis(1), None)
+        .map_err(sql_err)?;
+    validate_database(&saved)?;
+    saved.close().map_err(|(_, e)| sql_err(e))?;
+    temp.as_file().sync_all().map_err(|e| err("STORAGE_ERROR", e))?;
+    temp.persist_noclobber(folder.join(format!("{prefix}-{}.sqlite", id())))
+        .map_err(|e| err("STORAGE_ERROR", e))?;
+    Ok(())
+}
+
+pub(crate) fn protect_schema_migration_locked(
+    tx: &rusqlite::Transaction<'_>,
+    root: &Path,
+    prefix: &str,
+) -> Result<()> {
+    // A separate reader copies the committed schema while the write lock freezes it.
+    let source = Connection::open_with_flags(
+        tx.path().ok_or_else(|| err("STORAGE_ERROR", "资料库没有文件路径"))?,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .map_err(sql_err)?;
+    protect_schema_migration(&source, root, prefix)
+}
+
+pub(crate) const CURRENT_SCHEMA_VERSION: i64 = crate::methods::storage::SCHEMA_VERSION;
+
 pub fn validate_database(conn: &Connection) -> Result<()> {
     let version: i64 = conn
         .pragma_query_value(None, "user_version", |r| r.get(0))
         .map_err(sql_err)?;
-    if !(1..=7).contains(&version) {
+    if !(1..=CURRENT_SCHEMA_VERSION).contains(&version) {
         return Err(err("BACKUP_VERSION_UNSUPPORTED", "不支持此资料库版本"));
+    }
+    if version < crate::branches::storage::SCHEMA_VERSION {
+        crate::branches::storage::validate_legacy(conn)?;
+    }
+    if version < crate::branches::operations::SCHEMA_VERSION {
+        crate::branches::operations::validate_legacy(conn)?;
+    }
+    if version < crate::methods::storage::SCHEMA_VERSION {
+        crate::methods::storage::validate_legacy(conn)?;
+    }
+    for (introduced,names) in [(8,"'projects','project_files','operation_log','index_outbox'"),(9,"'memory_events','memory_ranges','memory_settings'"),(10,"'evidence_refs','evidence_operations','operation_compensations'"),(11,"'boards','board_nodes','board_edges'"),(12,"'board_operations'"),(13,"'questions'"),(14,"'question_changes','question_progress','question_candidates','question_file_insert','question_file_update','question_file_delete','question_member_insert','question_member_delete','question_progress_insert','question_progress_reset'"),(15,"'question_findings','question_findings_active','question_findings_digest','question_findings_reset'"),(16,"'question_schedule','question_summaries','question_summary_page','question_schedule_insert','question_schedule_reset'"),(17,"'question_feedback','question_feedback_reset'"),(18,"'research_runs','research_runs_project'"),(19,"'preference_scopes','preference_feedback'")] {
+        if version<introduced {
+            let unexpected:i64=conn.query_row(&format!("SELECT COUNT(*) FROM sqlite_master WHERE name IN ({names})"),[],|r|r.get(0)).map_err(sql_err)?;
+            if unexpected!=0{return Err(err("BACKUP_INVALID","数据库结构与声明版本不一致"));}
+        }
     }
     if version >= 2 {
         conn.prepare("SELECT created_by FROM tags LIMIT 0")
@@ -967,7 +1010,7 @@ pub fn validate_database(conn: &Connection) -> Result<()> {
             .map_err(sql_err)?;
         conn.prepare("SELECT file_id,status,error,updated_at FROM ai_jobs LIMIT 0")
             .map_err(sql_err)?;
-        let invalid:i64=conn.query_row("SELECT COUNT(*) FROM file_tags WHERE NOT json_valid(ai_meta) OR source NOT IN ('manual','folder','ai')",[],|r|r.get(0)).map_err(sql_err)?;
+        let invalid:i64=conn.query_row("SELECT COUNT(*) FROM file_tags WHERE (NOT json_valid(ai_meta) AND NOT (source='manual' AND ai_meta='')) OR source NOT IN ('manual','folder','ai')",[],|r|r.get(0)).map_err(sql_err)?;
         if invalid != 0 {
             return Err(err("BACKUP_INVALID", "标签来源记录无效"));
         }
@@ -977,6 +1020,27 @@ pub fn validate_database(conn: &Connection) -> Result<()> {
     }
     if version >= 4 {
         crate::capture::validate(conn)?;
+    }
+    if version >= 8 { crate::projects::validate(conn)?; }
+    if version >= 9 { crate::memory_events::validate(conn)?; }
+    if version >= 10 { crate::evidence_refs::validate(conn)?; }
+    if version >= 11 { crate::boards_store::validate(conn)?; }
+    if version >= 12 { crate::boards_history::validate(conn)?; }
+    if version >= 13 { crate::questions::validate(conn)?; }
+    if version >= 14 { crate::question_matches::validate(conn)?; }
+    if version >= 15 { crate::question_findings::validate(conn)?; }
+    if version >= 16 { crate::question_schedule::validate(conn)?; }
+    if version >= 17 { crate::question_feedback::validate(conn)?; }
+    if version >= 18 { crate::research_runs::validate(conn)?; }
+    if version >= 19 { crate::preferences::validate(conn)?; }
+    if version >= crate::branches::storage::SCHEMA_VERSION {
+        crate::branches::storage::validate(conn)?;
+    }
+    if version >= crate::branches::operations::SCHEMA_VERSION {
+        crate::branches::operations::validate(conn)?;
+    }
+    if version >= crate::methods::storage::SCHEMA_VERSION {
+        crate::methods::storage::validate(conn)?;
     }
     let check: String = conn
         .query_row("PRAGMA integrity_check", [], |r| r.get(0))

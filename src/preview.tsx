@@ -43,6 +43,7 @@ async function limited<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 export function clearPreviews() {
+  window.dispatchEvent(new Event("shiqian-preview-cache-cleared"));
   previews.clear();
   readyPreviews.clear();
   ratios.clear();
@@ -198,7 +199,7 @@ export function Preview({
     return (
       <div className="text-preview">
         <pre>{result.text || ui("（空文件）")}</pre>
-        {result.truncated && <small>{ui("仅预览前 200 KiB")}</small>}
+        {result.truncated && <></>}
       </div>
     );
   if (result.kind === "error" && !/^(docx|xlsx|csv|tsv)$/i.test(file.extension))
@@ -226,7 +227,7 @@ export function Preview({
           {file.extension.toUpperCase() || "FILE"}
         </span>
       )}
-      {large && <small>{ui("使用默认程序打开以查看完整内容")}</small>}
+      {large && <></>}
     </div>
   );
 }

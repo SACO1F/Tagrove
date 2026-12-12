@@ -1,3 +1,4 @@
+import { updateResizeGlow } from "./resizeGlow";
 import { t as ui, tf } from "./i18n";
 import {
   useEffect,
@@ -15,12 +16,14 @@ export function inspectorWidth(value: unknown) {
 }
 export function InspectorPane({
   open,
+  minimumContentWidth = 240,
   width,
   onChange,
   onCommit,
   children,
 }: {
   open: boolean;
+  minimumContentWidth?: number;
   width: number;
   onChange: (width: number) => void;
   onCommit: (width: number) => void;
@@ -61,7 +64,7 @@ export function InspectorPane({
       clearTimeout(timer);
     };
   }, []);
-  const maximum = Math.max(300, Math.min(900, available - 240));
+  const maximum = Math.max(300, Math.min(900, available - minimumContentWidth));
   const actual = Math.min(width, maximum);
   useLayoutEffect(() => {
     const shell = pane.current?.closest<HTMLElement>(".app-shell");
@@ -119,7 +122,9 @@ export function InspectorPane({
         aria-valuenow={actual}
         aria-valuetext={tf("{0} 像素", actual)}
         data-tooltip={ui("拖动调整详情宽度；双击恢复默认")}
-        onPointerDown={(e) => {
+        onPointerEnter={updateResizeGlow}
+      onPointerDown={(e) => {
+        updateResizeGlow(e);
           if (e.button !== 0 || !e.isPrimary) return;
           e.preventDefault();
           e.currentTarget.focus({ preventScroll: true });
@@ -135,6 +140,7 @@ export function InspectorPane({
           continuous();
         }}
         onPointerMove={(e) => {
+        updateResizeGlow(e);
           const d = drag.current;
           if (!d || d.pointer !== e.pointerId) return;
           d.current = Math.round(

@@ -1,3 +1,14 @@
+import { ProjectGraph } from "./ProjectGraph";
+import { hasConfirmedGraphTags } from "./graphLayout";
+import { SettingsPage, SettingsGroup } from "./SettingsPage";
+import { usePreviewPreload } from "./usePreviewPreload";
+
+import { OcrSettings } from "./OcrSettings";
+import {
+  PaletteShortcutSettings,
+  CloseActionSettings,
+} from "./DesktopControls";
+import { MemorySettings } from "./ViewingHistory";
 import { SettingsSection } from "./SettingsSection";
 import { BrowserCaptureSettings } from "./WebCapture";
 import { WarmTooltip } from "./WarmTooltip";
@@ -174,7 +185,55 @@ export function Modal({
   );
 }
 
+function FileBoard({ files, selected, onSelect, onOpen }: {
+  files: LocalFile[];
+  selected: string[];
+  onSelect: (file: LocalFile, event: React.MouseEvent) => void;
+  onOpen: (file: LocalFile) => void;
+}) {
+  const columns: { name: string; files: LocalFile[] }[] = [
+    { name: ui("待整理"), files: [] },
+    { name: ui("已整理"), files: [] },
+    { name: ui("需要关注"), files: [] },
+  ];
+  const selectedIds = new Set(selected);
+  for (const file of files) {
+    const needsAttention = ["missing", "offline", "inaccessible"].includes(file.status);
+    columns[needsAttention ? 2 : hasConfirmedGraphTags(file) ? 1 : 0].files.push(file);
+  }
+  return (
+    <div className="file-board">
+      {columns.map((column) => (
+        <section key={column.name} className="file-board-column" role="group" aria-label={column.name}>
+          <header>
+            <h2>{column.name}</h2>
+            <span>{column.files.length}</span>
+          </header>
+          {column.files.length === 0 && <p>{ui("暂无资料")}</p>}
+          {column.files.map((file) => {
+            const active = selectedIds.has(file.id);
+            return (
+              <button key={file.id} type="button" role="option" aria-selected={active} aria-label={file.name}
+                data-file-id={file.id} className={`file-card file-board-card ${active ? "is-selected" : ""}`}
+                onClick={(event) => onSelect(file, event)}
+                onDoubleClick={() => onOpen(file)}>
+                <span className="file-board-thumbnail" aria-hidden="true"><Preview file={file} compact /></span>
+                <span className="file-board-copy">
+                  <span className="file-board-name">{file.name}{file.favorite && <Star size={12} fill="currentColor" />}</span>
+                  <small>{file.status === "available" ? (file.tags.map((tag) => tag.name).join(" · ") || file.parent) : statusNames[file.status]}</small>
+                </span>
+              </button>
+            );
+          })}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function FilesView({
+  preloadActive = true,
+  onPreview,
   files: inputFiles,
   contentQuery,
   searchHint,
@@ -187,6 +246,10 @@ export function FilesView({
   selected,
   focusOnResize,
   onSelect,
+  onInspect,
+  showPhysicsControls = false,
+  edgeStyle,
+  singleFocus = false,
   onOpen,
   onMore,
   hasMore,
@@ -195,6 +258,8 @@ export function FilesView({
   filtered,
   onReset,
 }: {
+  preloadActive?: boolean;
+  onPreview?: (file: LocalFile) => void;
   files: LocalFile[];
   contentQuery: string;
   searchHint?: string;
@@ -207,6 +272,10 @@ export function FilesView({
   selected: string[];
   focusOnResize: boolean;
   onSelect: (f: LocalFile, e: React.MouseEvent) => void;
+  onInspect?: (file: LocalFile) => void;
+  showPhysicsControls?: boolean;
+  edgeStyle?: "curve" | "straight";
+  singleFocus?: boolean;
   onOpen: (f: LocalFile) => void;
   onMore: () => void;
   hasMore: boolean;
@@ -232,6 +301,7 @@ export function FilesView({
   );
   const listColumns = useListColumns();
   const scroll = useRef<HTMLDivElement>(null);
+  usePreviewPreload(scroll, files, view, preloadActive);
   const layout = useRef<HTMLDivElement>(null);
   const previousView = useRef(view);
   const offsets = useRef<Record<string, number>>({});
@@ -276,10 +346,17 @@ export function FilesView({
     };
     window.addEventListener("resize", resizing);
     window.addEventListener("shiqian-continuous-layout", resizing);
+    let observedWidth =
+      element.clientWidth -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight);
     const obs = new ResizeObserver((es) => {
+      const nextWidth = es[0].contentRect.width;
+      if (Math.abs(nextWidth - observedWidth) < 0.5) return;
+      observedWidth = nextWidth;
       if (liveResize.current) resizing();
-      else capture();
-      setWidth(es[0].contentRect.width);
+      else if (!motionSnapshot.current.size) capture();
+      setWidth(nextWidth);
     });
     obs.observe(element);
     return () => {
@@ -328,7 +405,7 @@ export function FilesView({
   return (
     <div
       key={view}
-      className="file-area"
+      className={`file-area ${view === "graph" ? "is-graph-view" : ""}`}
       ref={scroll}
       role="listbox"
       aria-label={ui("文件结果")}
@@ -357,7 +434,38 @@ export function FilesView({
           } as React.CSSProperties
         }
       >
-        {files.length === 0 ? (
+        {view === "graph" ? (
+          <>
+            {" "}
+            <ProjectGraph
+              project={{
+                id: "library",
+                name: ui("资料图谱"),
+                goal: "",
+                state: "active",
+                version: 1,
+                createdAt: 0,
+                updatedAt: 0,
+              }}
+              refreshVersion={0}
+              libraryTotal={total}
+              libraryFiles={files}
+              showPhysicsControls={showPhysicsControls}
+                  edgeStyle={edgeStyle}
+                  singleFocus={singleFocus}
+              onMore={onMore} hasMore={hasMore} loadingMore={loading}
+              onRead={(id) => {
+                const file = files.find((file) => file.id === id);
+                if (file) {
+                  if (onInspect) onInspect(file);
+                  else if (onPreview) onPreview(file);
+                  else onOpen(file);
+                }
+              }}
+            />
+
+          </>
+        ) : files.length === 0 && view !== "board" ? (
           <div className="empty-state">
             <div className="empty-art">
               <div className="paper-one">
@@ -393,7 +501,7 @@ export function FilesView({
               {filtered ? <X size={16} /> : <Plus size={16} />}{" "}
               {filtered ? ui("清除筛选条件") : ui("加入第一份文件")}
             </button>
-            <span className="subtle">{ui("也可以将文件或文件夹拖入窗口")}</span>
+            <></>
           </div>
         ) : (
           <>
@@ -417,6 +525,8 @@ export function FilesView({
                 motionSnapshot={motionSnapshot}
                 liveResize={liveResize}
               />
+            ) : view === "board" ? (
+              <FileBoard files={files} selected={selected} onSelect={onSelect} onOpen={onOpen} />
             ) : (
               <div
                 className="virtual-space"
@@ -626,7 +736,7 @@ export function TagPicker({
             </button>
           )}
           {!text.trim() && !choices.length && (
-            <div className="subtle">{ui("输入标签名称，按 Enter 创建")}</div>
+            <></>
           )}
         </div>
       )}
@@ -702,7 +812,7 @@ export function Inspector({
     return (
       <aside className="inspector inspector-empty">
         <Tags size={32} strokeWidth={1} />
-        <p>{ui("选择文件查看内容")}</p>
+        
       </aside>
     );
   return (
@@ -878,7 +988,7 @@ export function Inspector({
                 {ui("已选择")}
                 {files.length} {ui("个文件")}
               </h2>
-              <p>{ui("标签将应用到全部所选文件")}</p>
+              
             </div>
           ) : null}
 
@@ -1185,6 +1295,7 @@ export function QuickTagPanel({
         <input
           autoFocus
           aria-label={ui("标签名称")}
+          className={count ? "search-focus" : undefined}
           placeholder={count ? ui("搜索或新建标签") : ui("新标签名称")}
           value={name}
           disabled={pending}
@@ -1225,9 +1336,7 @@ export function QuickTagPanel({
                 <span>{t.name}</span>
               </button>
             ))}
-          {!tags.length && (
-            <p className="muted">{ui("输入名称即可新建并标注")}</p>
-          )}
+          
         </div>
       ) : (
         exact && (
@@ -1294,7 +1403,7 @@ export function TagManager({
   }
   return (
     <div className="modal-content">
-      <p className="muted">{ui("重命名会同步到所有关联文件")}</p>
+      
       <form
         className="manager-create"
         onSubmit={(e) => {
@@ -1308,6 +1417,7 @@ export function TagManager({
       >
         <input
           aria-label={ui("新标签名称")}
+          className="search-focus"
           placeholder={ui("搜索或新建标签")}
           value={query}
           disabled={disabled}
@@ -1484,6 +1594,10 @@ export function TagManager({
 }
 
 export function SettingsPanel({
+  onPreviewPreloadChange,
+  active = true,
+  request,
+  returnAction,
   onHelp,
   boot,
   theme,
@@ -1504,6 +1618,10 @@ export function SettingsPanel({
   onDiagnostics,
   busy,
 }: {
+  onPreviewPreloadChange?: (value: boolean) => void;
+  active?: boolean;
+  request?: { group: string; sequence: number };
+  returnAction?: () => void;
   boot: Bootstrap;
   onHelp: () => void;
   theme: string;
@@ -1511,7 +1629,7 @@ export function SettingsPanel({
   density: string;
   setDensity: (s: string) => void;
   onAppearanceChange: (
-    key: "language" | "accentColor" | "uiFontSize" | "tagDropTilt",
+    key: "language" | "accentColor" | "uiFontSize" | "tagDropTilt" | "graphPhysicsControls" | "graphEdgeStyle" | "graphSingleFocus" | "visualSearchEnabled",
     value: string | number | boolean,
   ) => void;
   showColumnControls: boolean;
@@ -1528,249 +1646,308 @@ export function SettingsPanel({
   busy: boolean;
 }) {
   return (
-    <div className="modal-content settings-content">
-      <SettingsSection title={ui("使用说明")}>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("使用说明")}</strong>
-            <p>{ui("查看文件导入、标签和资料交接的基本操作")}</p>
+    <SettingsPage active={active} request={request} returnAction={returnAction}>
+      <SettingsGroup name="general">
+        <SettingsSection title={ui("外观")}>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("外观")}</strong>
+              
+            </div>
+            <div className="segmented">
+              {[
+                ["system", Monitor, ui("系统")],
+                ["light", Sun, ui("浅色")],
+                ["dark", Moon, ui("深色")],
+              ].map(([value, Icon, label]) => {
+                const I = Icon as typeof Sun;
+                return (
+                  <button
+                    key={String(value)}
+                    aria-pressed={theme === value}
+                    onClick={() => setTheme(String(value))}
+                  >
+                    <I size={14} />
+                    {ui(String(label))}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <button className="button" onClick={onHelp}>
-            {ui("查看使用说明")}
-          </button>
-        </div>
-      </SettingsSection>
-      <SettingsSection title={ui("外观")}>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("外观")}</strong>
-            <p>{ui("跟随系统，或选择固定主题")}</p>
-          </div>
-          <div className="segmented">
-            {[
-              ["system", Monitor, ui("系统")],
-              ["light", Sun, ui("浅色")],
-              ["dark", Moon, ui("深色")],
-            ].map(([value, Icon, label]) => {
-              const I = Icon as typeof Sun;
-              return (
-                <button
-                  key={String(value)}
-                  aria-pressed={theme === value}
-                  onClick={() => setTheme(String(value))}
+          <div className="setting-row">
+            <div>
+              <strong>{ui("主题颜色")}</strong>
+              
+            </div>
+            <div
+              className="accent-choices"
+              role="group"
+              aria-label={ui("主题颜色")}
+            >
+              {Object.entries(accentColors).map(([id, color]) => (
+                <WarmTooltip
+                  key={id}
+                  text={ui(color.name)}
+                  detail={color.light.toUpperCase()}
+                  swatch={color.light}
                 >
-                  <I size={14} />
-                  {ui(String(label))}
-                </button>
-              );
-            })}
+                  <button
+                    data-accent-choice={id}
+                    className="accent-choice"
+                    aria-label={ui(color.name)}
+                    aria-pressed={
+                      (boot.settings.accentColor || DEFAULT_ACCENT_COLOR) === id
+                    }
+                    style={{ "--swatch": color.light } as React.CSSProperties}
+                    onClick={() => onAppearanceChange("accentColor", id)}
+                  >
+                    <span />
+                  </button>
+                </WarmTooltip>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("主题颜色")}</strong>
-            <p>{ui("主题色同步到工作台与标签浮窗")}</p>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("界面语言")}</strong>
+              
+            </div>
+            <GlideSelect
+              ariaLabel={ui("界面语言")}
+              value={boot.settings.language || "zh-CN"}
+              onChange={(value) => onAppearanceChange("language", value)}
+              options={[
+                { value: "zh-CN", label: "简体中文" },
+                { value: "en", label: "English" },
+              ]}
+            />
           </div>
-          <div
-            className="accent-choices"
-            role="group"
-            aria-label={ui("主题颜色")}
-          >
-            {Object.entries(accentColors).map(([id, color]) => (
-              <WarmTooltip
-                key={id}
-                text={ui(color.name)}
-                detail={color.light.toUpperCase()}
-                swatch={color.light}
-              >
-                <button
-                  data-accent-choice={id}
-                  className="accent-choice"
-                  aria-label={ui(color.name)}
-                  aria-pressed={(boot.settings.accentColor || DEFAULT_ACCENT_COLOR) === id}
-                  style={{ "--swatch": color.light } as React.CSSProperties}
-                  onClick={() => onAppearanceChange("accentColor", id)}
-                >
-                  <span />
-                </button>
-              </WarmTooltip>
-            ))}
+          <div className="setting-row">
+            <div>
+              <strong>{ui("字体大小")}</strong>
+              
+            </div>
+            <GlideSelect
+              ariaLabel={ui("字体大小")}
+              value={String(boot.settings.uiFontSize || 13)}
+              onChange={(value) =>
+                onAppearanceChange("uiFontSize", Number(value))
+              }
+              options={[
+                { value: "12", label: ui("较小") },
+                { value: "13", label: ui("默认") },
+                { value: "14", label: ui("较大") },
+                { value: "15", label: ui("大") },
+                { value: "16", label: ui("最大") },
+              ]}
+              disabled={busy}
+            />
           </div>
-        </div>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("界面语言")}</strong>
-            <p>{ui("不改变文件、标签名称或备注")}</p>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("显示列数调节")}</strong>
+              
+            </div>
+            <SquishSwitch
+              ariaLabel={ui("显示列数调节")}
+              checked={showColumnControls}
+              onChange={setShowColumnControls}
+              disabled={busy}
+            />
           </div>
-          <GlideSelect
-            ariaLabel={ui("界面语言")}
-            value={boot.settings.language || "zh-CN"}
-            onChange={(value) => onAppearanceChange("language", value)}
-            options={[
-              { value: "zh-CN", label: "简体中文" },
-              { value: "en", label: "English" },
-            ]}
-          />
-        </div>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("字体大小")}</strong>
-            <p>{ui("调整工作台和标签浮窗的界面文字大小")}</p>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("标签拖放立体动效")}</strong>
+              
+            </div>
+            <SquishSwitch
+              ariaLabel={ui("标签拖放立体动效")}
+              checked={boot.settings.tagDropTilt !== false}
+              disabled={busy}
+              onChange={(value) => onAppearanceChange("tagDropTilt", value)}
+            />
           </div>
-          <GlideSelect
-            ariaLabel={ui("字体大小")}
-            value={String(boot.settings.uiFontSize || 13)}
-            onChange={(value) =>
-              onAppearanceChange("uiFontSize", Number(value))
-            }
-            options={[
-              { value: "12", label: ui("较小") },
-              { value: "13", label: ui("默认") },
-              { value: "14", label: ui("较大") },
-              { value: "15", label: ui("大") },
-              { value: "16", label: ui("最大") },
-            ]}
-            disabled={busy}
-          />
-        </div>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("显示列数调节")}</strong>
-            <p>{ui("显示瀑布流滑块和列数；隐藏后仍可用 Ctrl＋滚轮调节")}</p>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("文件卡片密度")}</strong>
+              
+            </div>
+            <GlideSelect
+              ariaLabel={ui("文件卡片密度")}
+              value={density}
+              onChange={setDensity}
+              options={[
+                { value: "comfortable", label: ui("舒展") },
+                { value: "compact", label: ui("紧凑") },
+              ]}
+            />
           </div>
-          <SquishSwitch
-            ariaLabel={ui("显示列数调节")}
-            checked={showColumnControls}
-            onChange={setShowColumnControls}
-            disabled={busy}
-          />
-        </div>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("标签拖放立体动效")}</strong>
-            <p>{ui("拖动标签经过文件时，卡片跟随鼠标轻微倾斜")}</p>
+        </SettingsSection>
+        <SettingsSection title={ui("快捷键与后台运行")}>
+          <PaletteShortcutSettings />
+          <CloseActionSettings />
+          <></>
+        </SettingsSection>
+        <SettingsSection title={ui("使用说明")}>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("使用说明")}</strong>
+              
+            </div>
+            <button className="button" onClick={onHelp}>
+              {ui("查看使用说明")}
+            </button>
           </div>
-          <SquishSwitch
-            ariaLabel={ui("标签拖放立体动效")}
-            checked={boot.settings.tagDropTilt !== false}
-            disabled={busy}
-            onChange={(value) => onAppearanceChange("tagDropTilt", value)}
-          />
-        </div>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("文件卡片密度")}</strong>
-            <p>{ui("调整浏览时的留白")}</p>
+        </SettingsSection>
+      </SettingsGroup>
+      <SettingsGroup name="projects">
+        <SettingsSection title={ui("图谱设置")}>
+          <div className="setting-row"><div><strong>{ui("单节点聚焦")}</strong></div><SquishSwitch ariaLabel={ui("单节点聚焦")} checked={boot.settings.graphSingleFocus === true} disabled={busy} onChange={value => onAppearanceChange("graphSingleFocus", value)} /></div>
+          <div className="setting-row"><div><strong>{ui("文件连线样式")}</strong></div><GlideSelect ariaLabel={ui("文件连线样式")} value={boot.settings.graphEdgeStyle ?? "curve"} disabled={busy} onChange={value => onAppearanceChange("graphEdgeStyle", value)} options={[{value:"curve",label:ui("曲线连线")},{value:"straight",label:ui("直线连线")}]} /></div>
+          <div className="setting-row"><div><strong>{ui("显示图谱物理参数")}</strong></div><SquishSwitch ariaLabel={ui("显示图谱物理参数")} checked={boot.settings.graphPhysicsControls === true} disabled={busy} onChange={value => onAppearanceChange("graphPhysicsControls", value)}/></div>
+        </SettingsSection>
+      </SettingsGroup>
+      <SettingsGroup name="files">
+        <AutoTagSettings
+          section="folder"
+          folderEnabled={boot.settings.folderAutoTagging !== false}
+        />
+      </SettingsGroup>
+      <SettingsGroup name="search">
+        <SettingsSection title={ui("画面查找")}><div className="setting-row"><div><strong>{ui("显示画面查找")}</strong></div><SquishSwitch ariaLabel={ui("显示画面查找")} checked={boot.settings.visualSearchEnabled !== false} disabled={busy} onChange={value => onAppearanceChange("visualSearchEnabled", value)} /></div></SettingsSection>
+        <TextIndexSettings />
+        <SemanticSettings />
+      </SettingsGroup>
+      <SettingsGroup name="ai">
+        <AutoTagSettings
+          section="ai"
+          folderEnabled={boot.settings.folderAutoTagging !== false}
+        />
+        <OcrSettings />
+      </SettingsGroup>
+      <SettingsGroup name="data">
+        <MemorySettings />
+        <SettingsSection title={ui("资料交接")}>
+          
+          <div className="settings-buttons">
+            <button
+              className="button"
+              onClick={onPackageExport}
+              disabled={busy}
+            >
+              <Download size={16} />
+              {ui("导出资料包")}
+            </button>
+            <button
+              className="button"
+              onClick={onPackageImport}
+              disabled={busy}
+            >
+              <Upload size={16} />
+              {ui("导入资料包")}
+            </button>
           </div>
-          <GlideSelect
-            ariaLabel={ui("文件卡片密度")}
-            value={density}
-            onChange={setDensity}
-            options={[
-              { value: "comfortable", label: ui("舒展") },
-              { value: "compact", label: ui("紧凑") },
-            ]}
-          />
-        </div>
-      </SettingsSection>
-      <AutoTagSettings
-        folderEnabled={boot.settings.folderAutoTagging !== false}
-      />
-      <TextIndexSettings />
-      <SemanticSettings />
-      <SettingsSection title={ui("资料交接")}>
-        <p className="muted">
-          {ui("携带原文件、标签、备注与收藏，接收后直接使用。")}
-        </p>
-        <div className="settings-buttons">
-          <button className="button" onClick={onPackageExport} disabled={busy}>
-            <Download size={16} />
-            {ui("导出资料包")}
-          </button>
-          <button className="button" onClick={onPackageImport} disabled={busy}>
-            <Upload size={16} />
-            {ui("导入资料包")}
-          </button>
-        </div>
-      </SettingsSection>
-      <SettingsSection title={ui("文件位置")}>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("文件夹监听")}</strong>
-            <p>{ui("按规则自动加入新文件，支持暂停与补扫")}</p>
+        </SettingsSection>
+      </SettingsGroup>
+      <SettingsGroup name="files">
+        <SettingsSection title={ui("文件位置")}>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("文件夹监听")}</strong>
+              
+            </div>
+            <button className="button" onClick={onWatch} disabled={busy}>
+              <FolderOpen size={16} />
+              {ui("管理监听目录")}
+            </button>
           </div>
-          <button className="button" onClick={onWatch} disabled={busy}>
-            <FolderOpen size={16} />
-            {ui("管理监听目录")}
-          </button>
-        </div>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("路径修复")}</strong>
-            <p>{ui("文件夹移动、改名或换盘后重新定位文件")}</p>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("路径修复")}</strong>
+              
+            </div>
+            <button className="button" onClick={onRepair} disabled={busy}>
+              <FolderOpen size={16} />
+              {ui("修复文件路径")}
+            </button>
           </div>
-          <button className="button" onClick={onRepair} disabled={busy}>
-            <FolderOpen size={16} />
-            {ui("修复文件路径")}
-          </button>
-        </div>
-      </SettingsSection>
-      <BrowserCaptureSettings refreshKey={boot} library={boot.dataPath} />
-      <SettingsSection title={ui("备份与恢复")}>
-        <p className="muted">
-          {ui("备份包含标签、备注和文件位置。原文件需另行备份。")}
-        </p>
-        <div className="settings-buttons">
-          <button className="button" onClick={onBackup} disabled={busy}>
-            <Download size={16} />
-            {ui("导出标注备份")}
-          </button>
-          <button className="button" onClick={onRestore} disabled={busy}>
-            <Upload size={16} />
-            {ui("从备份恢复")}
-          </button>
-        </div>
-        <p className="subtle">{ui("恢复前会自动保存当前库的备份。")}</p>
-        <BackupStatus refreshKey={boot} />
-      </SettingsSection>
-      <SettingsSection title={ui("本地存储")}>
-        <div className="setting-row">
-          <div>
-            <strong>{ui("预览缓存")}</strong>
-            <p>{ui("图片 384 MiB · 文档摘要 128 MiB，自动清理较旧缓存")}</p>
-            <p>{ui("清理后按需生成，标签和原文件不受影响")}</p>
+        </SettingsSection>
+      </SettingsGroup>
+      <SettingsGroup name="capture">
+        <BrowserCaptureSettings refreshKey={boot} library={boot.dataPath} />
+      </SettingsGroup>
+      <SettingsGroup name="data">
+        <SettingsSection title={ui("备份与恢复")}>
+          
+          <div className="settings-buttons">
+            <button className="button" onClick={onBackup} disabled={busy}>
+              <Download size={16} />
+              {ui("导出标注备份")}
+            </button>
+            <button className="button" onClick={onRestore} disabled={busy}>
+              <Upload size={16} />
+              {ui("从备份恢复")}
+            </button>
           </div>
-          <button className="button quiet" onClick={onClear} disabled={busy}>
-            <RefreshCw size={14} />
-            {ui("清理")}
-          </button>
-        </div>
+          <></>
+          <BackupStatus refreshKey={boot} />
+        </SettingsSection>
+      </SettingsGroup>
+      <SettingsGroup name="files">
+        <SettingsSection title={ui("本地存储")}>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("空闲时预加载预览")}</strong>
+              <></>
+              <></>
+            </div>
+            <SquishSwitch
+              label={ui("空闲时预加载预览")}
+              checked={boot.settings.previewPreload !== false}
+              disabled={busy}
+              onChange={(value) => onPreviewPreloadChange?.(value)}
+            />
+          </div>
+          <div className="setting-row">
+            <div>
+              <strong>{ui("预览缓存")}</strong>
+              
+              
+            </div>
+            <button className="button quiet" onClick={onClear} disabled={busy}>
+              <RefreshCw size={14} />
+              {ui("清理")}
+            </button>
+          </div>
+        </SettingsSection>
+      </SettingsGroup>
+      <SettingsGroup name="advanced">
         <div className="data-location">
           <HardDrive size={16} />
           <span>{boot.dataPath}</span>
           <button
             className="icon-button"
-            onClick={onData}
             aria-label={ui("打开数据目录")}
+            onClick={onData}
           >
             <FolderOpen size={16} />
           </button>
         </div>
-      </SettingsSection>
-      <div className="about-line">
-        <span>
-          {ui("拾签")}
-          {boot.version}
-        </span>
-        <span>{ui("本地优先 · 无需账号")}</span>
-      </div>
-      <button
-        className="button quiet settings-diagnostics-action"
-        onClick={onDiagnostics}
-      >
-        {ui("预览诊断报告")}
-      </button>
-    </div>
+        <div className="about-line">
+          <span>
+            {ui("拾签")}
+            {boot.version}
+          </span>
+          <span>{ui("本地优先 · 无需账号")}</span>
+        </div>
+        <button
+          className="button quiet settings-diagnostics-action"
+          onClick={onDiagnostics}
+        >
+          {ui("预览诊断报告")}
+        </button>
+      </SettingsGroup>
+    </SettingsPage>
   );
 }
 
@@ -1810,9 +1987,7 @@ export function ImportDetails({
             ? ui("加入完成。原文件保持在原位置。")
             : ui("正在读取文件信息，缩略图会按需生成。")}
       </p>
-      <p className="subtle">
-        {ui("隐藏文件、系统文件、链接目录及应用自身数据会跳过。")}
-      </p>
+      <></>
       {job.errors.length > 0 && (
         <ul className="import-errors">
           {job.errors.map((e, i) => (

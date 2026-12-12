@@ -23,6 +23,10 @@ struct Manifest {
     library_id: String,
     file_count: i64,
     tag_count: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    project_count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    project_member_count: Option<i64>,
 }
 fn sha(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
@@ -43,8 +47,9 @@ pub fn inspect_backup(path: &Path, root: &Path) -> Result<Inspected> {
     let mut seen = std::collections::HashSet::new();
     for i in 0..zip.len() {
         let f = zip.by_index(i).map_err(|e| err("BACKUP_INVALID", e))?;
-        if !names.contains(&f.name())
-            || !seen.insert(f.name().to_string())
+        let name = f.name().map_err(|e| err("BACKUP_INVALID", e))?.into_owned();
+        if !names.contains(&name.as_str())
+            || !seen.insert(name.clone())
             || f.is_dir()
             || f.size() > 256 * 1024 * 1024
         {
@@ -70,7 +75,9 @@ pub fn inspect_backup(path: &Path, root: &Path) -> Result<Inspected> {
         .map_err(|e| err("BACKUP_INVALID", e))?;
     let manifest: Manifest =
         toml::from_str(&manifest_text).map_err(|e| err("BACKUP_INVALID", e))?;
-    if manifest.backup_format != 1 || !(1..=7).contains(&manifest.schema_version) {
+    if manifest.backup_format != 1
+        || !(1..=crate::db::CURRENT_SCHEMA_VERSION as u32).contains(&manifest.schema_version)
+    {
         return Err(err(
             "BACKUP_VERSION_UNSUPPORTED",
             "此备份需要其他版本的拾签",
@@ -93,15 +100,30 @@ pub fn inspect_backup(path: &Path, root: &Path) -> Result<Inspected> {
     conn.execute_batch("PRAGMA foreign_keys=ON;")
         .map_err(sql_err)?;
     validate_database(&conn)?;
-    let unsafe_schema: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger','view')",
-            [],
-            |r| r.get(0),
-        )
+    let actual_schema: u32 = conn
+        .pragma_query_value(None, "user_version", |r| r.get(0))
         .map_err(sql_err)?;
-    if unsafe_schema != 0 {
-        return Err(err("BACKUP_INVALID", "备份含不支持的数据库结构"));
+    if actual_schema != manifest.schema_version {
+        return Err(err("BACKUP_INVALID", "备份声明版本与数据库不一致"));
+    }
+    {
+        let mut statement = conn
+            .prepare("SELECT type,name,sql FROM sqlite_master WHERE type IN ('trigger','view')")
+            .map_err(sql_err)?;
+        let mut rows = statement.query([]).map_err(sql_err)?;
+        while let Some(row) = rows.next().map_err(sql_err)? {
+            let kind: String = row.get(0).map_err(sql_err)?;
+            let name: String = row.get(1).map_err(sql_err)?;
+            let sql: String = row.get(2).map_err(sql_err)?;
+            if kind != "trigger" || !(crate::question_matches::is_managed_trigger(&name, &sql)
+                || crate::question_findings::is_managed_trigger(&name, &sql)
+                || crate::question_schedule::is_managed_trigger(&name, &sql)
+                || crate::question_feedback::is_managed_trigger(&name, &sql)
+                || crate::branches::storage::is_managed_trigger(&name, &sql)
+                || crate::methods::storage::is_managed_trigger(&name, &sql)) {
+                return Err(err("BACKUP_INVALID", "备份含不支持的数据库结构"));
+            }
+        }
     }
     let actual_files: i64 = conn
         .query_row(
@@ -124,12 +146,35 @@ pub fn inspect_backup(path: &Path, root: &Path) -> Result<Inspected> {
     {
         return Err(err("BACKUP_INVALID", "备份清单与数据库不一致"));
     }
-    let info = json!({"fileCount":actual_files,"tagCount":actual_tags,"createdAt":manifest.created_at,"version":manifest.app_version,"libraryId":manifest.library_id});
+    let projects = project_counts(&conn)?;
+    if manifest.project_count.is_some_and(|n| n != projects.0)
+        || manifest
+            .project_member_count
+            .is_some_and(|n| n != projects.1)
+    {
+        return Err(err("BACKUP_INVALID", "项目备份清单与数据库不一致"));
+    }
+    let info = json!({"fileCount":actual_files,"tagCount":actual_tags,"projectCount":projects.0,"projectMemberCount":projects.1,"schemaVersion":actual_schema,"createdAt":manifest.created_at,"version":manifest.app_version,"libraryId":manifest.library_id});
     Ok(Inspected {
         _dir: dir,
         conn,
         info,
     })
+}
+
+fn project_counts(conn: &Connection) -> Result<(i64, i64)> {
+    let version: i64 = conn
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .map_err(sql_err)?;
+    if version < 8 {
+        return Ok((0, 0));
+    }
+    conn.query_row(
+        "SELECT (SELECT COUNT(*) FROM projects),(SELECT COUNT(*) FROM project_files)",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .map_err(sql_err)
 }
 
 impl Store {
@@ -163,8 +208,12 @@ impl Store {
             )
             .map_err(sql_err)?;
         target.execute("UPDATE ai_jobs SET status='cancelled',error='从备份恢复后请重新识别' WHERE status IN ('queued','running')",[]).map_err(sql_err)?;
+        crate::memory_events::pause(&target,now())?;
+        if target.pragma_query_value(None,"user_version",|r|r.get::<_,i64>(0)).map_err(sql_err)?>=9 {crate::memory_events::prune(&target,now())?;}
         validate_database(&target)?;
         let manifest = Manifest {
+            project_count: Some(project_counts(&target)?.0),
+            project_member_count: Some(project_counts(&target)?.1),
             backup_format: 1,
             schema_version: target
                 .pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
@@ -230,7 +279,7 @@ impl Store {
             .err()
             .map(|_| "备份已保存，最近备份状态暂未更新");
         Ok(
-            json!({"path":path.to_string_lossy(),"fileCount":manifest.file_count,"tagCount":manifest.tag_count,"notice":notice}),
+            json!({"path":path.to_string_lossy(),"fileCount":manifest.file_count,"tagCount":manifest.tag_count,"projectCount":manifest.project_count,"projectMemberCount":manifest.project_member_count,"notice":notice}),
         )
     }
     pub fn restore_backup(&mut self, path: &Path) -> Result<Value> {
@@ -268,6 +317,25 @@ impl Store {
         crate::tag_aliases::migrate(&self.conn)?;
         crate::capture::migrate(&self.conn)?;
         crate::reader_state::migrate(&self.conn)?;
+        crate::auto_tags::normalize_legacy_manual_metadata(&self.conn,&self.root)?;
+        crate::projects::migrate(&self.conn)?;
+        crate::memory_events::migrate(&self.conn)?;
+        crate::evidence_refs::migrate(&self.conn)?;
+        crate::boards_store::migrate(&self.conn)?;
+        crate::boards_history::migrate(&self.conn)?;
+        crate::questions::migrate(&self.conn)?;
+        crate::question_matches::migrate(&self.conn)?;
+        crate::question_findings::migrate(&self.conn)?;
+        crate::question_schedule::migrate(&self.conn)?;
+        crate::question_feedback::migrate(&self.conn)?;
+        crate::research_runs::migrate(&self.conn)?;
+        crate::preferences::migrate(&self.conn)?;
+        crate::branches::storage::migrate(&self.conn)?;
+        crate::branches::operations::migrate(&self.conn, None)?;
+        crate::methods::storage::migrate(&self.conn, None)?;
+        crate::question_schedule::invalidate_leases(&self.conn)?;
+        crate::memory_events::pause(&self.conn,now())?;
+        self.viewing.clear();
         self.rebuild_web_descriptors()?;
         crate::db::ensure_performance_indexes(&self.conn)?;
         // Enforce local consent even when the backup came from another writer.

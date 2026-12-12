@@ -1,8 +1,7 @@
 import { t as ui, tf, msg, currentLanguage, type UiCopy } from "./i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { api, message, type LocalFile } from "./api";
-import { Modal } from "./components";
 import { Preview } from "./preview";
 import { ReviewHistory } from "./ReviewHistory";
 import { ReviewTabs } from "./ReviewTabs";
@@ -49,11 +48,9 @@ const pending = (file: LocalFile) =>
 const key = (i: Item) => `${i.fileId}:${i.tagId}`;
 
 export function AiReview({
-  onClose,
   onChanged,
   onConfigure,
 }: {
-  onClose: () => void;
   onChanged: () => Promise<void>;
   onConfigure: () => void;
 }) {
@@ -69,6 +66,15 @@ export function AiReview({
     [notice, setNotice] = useState<UiCopy>("");
   const [conflicts, setConflicts] = useState<Conflict[]>([]),
     [retryPreview, setRetryPreview] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    document.getElementById("ai-review-title")?.focus({ preventScroll: true });
+  }, []);
+  const tabOffsets = useRef<Record<string, number>>({});
+  useLayoutEffect(() => {
+    const body = panel.current;
+    if (body) body.scrollTop = tabOffsets.current[tab] ?? 0;
+  }, [tab]);
   const sequence = useRef(0),
     alive = useRef(true),
     working = useRef(false);
@@ -182,31 +188,31 @@ export function AiReview({
     });
   }
   return (
-    <Modal
-      title={ui("AI 建议审核")}
-      wide
-      className="ai-review-modal"
-      onClose={onClose}
-      dismissDisabled={busy}
-    >
-      <div className="modal-content ai-review">
+    <section className="ai-review-page" aria-labelledby="ai-review-title">
+      <header className="ai-review-heading">
+        <h1 id="ai-review-title" tabIndex={-1}>
+          {ui("AI 建议审核")}
+        </h1>
+      </header>
+      <div className="ai-review">
         <ReviewTabs
           value={tab}
           disabled={busy || !!plan}
           onChange={(id) => {
+            if (panel.current)
+              tabOffsets.current[tab] = panel.current.scrollTop;
             setTab(id);
             setRetryPreview(false);
           }}
         />
         <div
-          key={tab}
           id="review-tab-panel"
           className="review-panel"
           role="tabpanel"
           aria-labelledby={`review-tab-${tab}`}
           tabIndex={0}
         >
-          <div className="review-body">
+          <div className="review-body" ref={panel}>
             {error && (
               <p className="error-line" role="alert">
                 {error}
@@ -265,9 +271,7 @@ export function AiReview({
                     </li>
                   ))}
                 </ul>
-                <p className="review-caption">
-                  {ui("提交时再次校验版本。批量审核没有撤销，操作记录会保留。")}
-                </p>
+                <></>
                 <div className="review-actions">
                   <button
                     className="button quiet"
@@ -288,7 +292,7 @@ export function AiReview({
             ) : tab === "pending" ? (
               <>
                 <div className="review-toolbar">
-                  <label className="review-search">
+                  <label className="review-search search-focus-group">
                     <Search size={16} />
                     <input
                       aria-label={ui("搜索待确认建议")}
@@ -438,14 +442,8 @@ export function AiReview({
               </>
             ) : tab === "history" ? (
               <section aria-label={ui("审核操作记录")}>
-                <p className="review-caption">
-                  {ui(
-                    "本机保留最近 50 批，达到 6 MiB 时提前清理旧记录；随标注备份保存。记录反映操作时的名称，不提供跨会话撤销。",
-                  )}
-                </p>
-                {!history.length && (
-                  <p className="review-empty">{ui("暂无批量审核记录")}</p>
-                )}
+                <></>
+                {!history.length && <></>}
                 {history.map((record) => (
                   <ReviewHistory
                     key={record.id}
@@ -487,11 +485,7 @@ export function AiReview({
                   {data?.summary.failed || 0} {ui("· 暂不支持")}{" "}
                   {data?.summary.unsupported || 0}
                 </p>
-                <p>
-                  {ui(
-                    "每个文件一次请求，串行处理。每次手动加入最多 1000 个文件，每个文件最多 5 个建议；费用由配置的模型服务计算。",
-                  )}
-                </p>
+                <></>
                 <dl>
                   <dt>{ui("文本摘录")}</dt>
                   <dd>{ui("最多 12,000 字符")}</dd>
@@ -502,18 +496,8 @@ export function AiReview({
                   <dt>{ui("请求超时")}</dt>
                   <dd>{ui("90 秒")}</dd>
                 </dl>
-                <p className="review-caption">
-                  {ui(
-                    "取消后不再接收任务结果；已经发送的请求可能仍计费。未启用 AI 时不会发送请求，已有建议仍可审核。",
-                  )}
-                </p>
-                {retryPreview && (
-                  <p className="review-caption">
-                    {ui(
-                      "重新提交全部失败任务，每个文件一次请求。不会重试已取消、不支持或已完成的任务。",
-                    )}
-                  </p>
-                )}
+                <></>
+                {retryPreview && <></>}
               </section>
             )}
           </div>
@@ -621,6 +605,6 @@ export function AiReview({
           </div>
         </div>
       </div>
-    </Modal>
+    </section>
   );
 }

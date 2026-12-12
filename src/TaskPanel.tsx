@@ -195,8 +195,8 @@ export function TaskPanel({
       </section>
       <section>
         <h3>{ui("最近资料包任务")}</h3>
-        <p className="subtle">{ui("本次运行，保留最近 12 项。")}</p>
-        {!transfer.history.length && <p className="muted">{ui("暂无记录")}</p>}
+        <></>
+        {!transfer.history.length && <></>}
         {transfer.history.map((task) => (
           <article className="task-record" key={task.id}>
             <div>

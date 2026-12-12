@@ -145,11 +145,7 @@ export function BrowserExtensionGuide({
       {expanded && (
         <div className="browser-guide-content">
           <strong>{ui("将网页保存到拾签")}</strong>
-          <p>
-            {ui(
-              "安装 Edge 扩展，即可保存网页、文字和图片，并在保存前选择标签。",
-            )}
-          </p>
+          <></>
           {!compact && (
             <ol>
               <li>{ui("前往 Edge 商店，由你确认安装扩展。")}</li>

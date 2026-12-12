@@ -26,9 +26,9 @@ export function RubberSegment({
       const left = button.offsetLeft,
         width = button.offsetWidth;
       const from = old.left - parent.left;
-      const fromWidth = old.width;
       animation.current?.cancel();
-      indicator.style.left = `${left}px`;
+      indicator.style.left = "0px";
+      indicator.style.transform = `translateX(${left}px)`;
       indicator.style.width = `${width}px`;
       if (
         animate &&
@@ -37,15 +37,12 @@ export function RubberSegment({
       ) {
         animation.current = indicator.animate(
           [
-            { left: `${from}px`, width: `${fromWidth}px` },
             {
-              left: `${Math.min(from, left)}px`,
-              width: `${Math.max(fromWidth, width) + Math.abs(left - from) * 0.7}px`,
-              offset: 0.42,
+              transform: `translateX(${from}px)`,
             },
-            { left: `${left}px`, width: `${width}px` },
+            { transform: `translateX(${left}px)` },
           ],
-          { duration: 360, easing: "cubic-bezier(.22,.72,.2,1)" },
+          { duration: 220, easing: "cubic-bezier(.42,0,.58,1)" },
         );
       }
       initialized.current = true;

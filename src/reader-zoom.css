@@ -10,10 +10,7 @@
   flex-shrink: 0;
 }
 .reader-zoom-controls .glide-select-trigger {
-  height: 34px;
-  min-height: 34px;
   width: 112px;
-  font-size: 12px;
 }
 .reader-zoom-bar {
   display: flex;

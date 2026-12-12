@@ -1,0 +1,140 @@
+.method-workspace {
+  min-width: 0;
+  margin-block: 16px;
+}
+.method-panel {
+  margin-block-start: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel, var(--bg));
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.method-stack,
+.method-steps,
+.method-choices {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.method-panel :is(p, h4, h5, dl, dd, ul, ol) {
+  margin: 0;
+}
+.method-panel h4 {
+  font-size: 1.125rem;
+}
+.method-panel h5 {
+  font-size: 1rem;
+}
+.method-panel :is(p, dd) {
+  white-space: pre-wrap;
+}
+.method-row,
+.method-check {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  min-width: 0;
+}
+.method-row {
+  flex-wrap: wrap;
+}
+.method-row[role="group"] {
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--line);
+}
+.method-row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.method-panel .button {
+  min-height: 32px;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.method-row .button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.method-panel :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.method-panel :is(.method-steps, .method-choices) {
+  list-style: none;
+  padding: 0;
+}
+.method-panel .method-choice {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  width: 100%;
+  padding: 8px 12px;
+}
+.method-card {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 8px;
+}
+.method-card legend {
+  padding-inline: 4px;
+}
+.method-start {
+  justify-self: start;
+}
+.method-details {
+  display: grid;
+  gap: 4px;
+}
+.method-details:empty {
+  display: none;
+}
+.method-details dt {
+  font-weight: 600;
+}
+.method-details dd {
+  margin-block-end: 4px;
+}
+.method-details ul {
+  padding-inline-start: 1.25em;
+}
+.method-panel label:not(.method-check) {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.method-panel .method-check {
+  align-items: start;
+  padding-block: 4px;
+  cursor: pointer;
+}
+.method-check input {
+  flex: none;
+  accent-color: var(--accent);
+}
+.method-panel :is(input:not([type="checkbox"]), textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+.method-panel textarea {
+  resize: vertical;
+}
+.method-panel .method-name {
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  resize: none;
+}

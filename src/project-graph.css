@@ -1,0 +1,760 @@
+.project-view-tabs {
+  display: flex;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 12px;
+  margin-bottom: 16px;
+}
+.project-view-tabs [aria-selected="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.project-graph {
+  min-width: 0;
+}
+.project-graph-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.project-graph-toolbar input {
+  max-width: 340px;
+  min-width: 0;
+}
+.project-graph-toolbar span {
+  color: var(--muted);
+}
+.project-graph-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  min-height: 540px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.project-graph-canvas {
+  height: 540px;
+  min-width: 0;
+  background: var(--bg);
+}
+.project-graph-inspector {
+  padding: 20px;
+  border-left: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  background: var(--panel, var(--bg));
+}
+.project-graph-inspector h3 {
+  margin: 0 0 24px;
+}
+.project-graph-inspector h4 {
+  font-size: 17px;
+  line-height: 1.6;
+}
+.project-graph-inspector p,
+.project-graph-inspector blockquote {
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.project-graph-inspector blockquote {
+  margin: 16px 0;
+  padding: 12px;
+  background: var(--accent-soft);
+  border-radius: 8px;
+}
+.project-graph .react-flow__node {
+  background: var(--panel, var(--bg));
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  width: 210px;
+  padding: 15px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.project-graph .react-flow__node.is-picked,
+.project-graph .project-root-node {
+  border: 2px solid var(--accent);
+}
+.project-graph .react-flow__controls button {
+  background: var(--bg);
+  color: var(--ink);
+  fill: currentColor;
+}
+@media (max-width: 1050px) {
+  .project-graph-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .project-graph-inspector {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+.project-graph-preview {
+  max-height: 260px;
+  overflow: auto;
+  border-radius: 8px;
+}
+.project-graph-preview img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.project-graph .react-flow__node-project,
+.project-graph .react-flow__node-material,
+.project-graph .react-flow__node-reference {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: auto;
+}
+.graph-project-core {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  box-sizing: border-box;
+  background: var(--accent);
+  color: white;
+  border: 3px solid var(--bg);
+  box-shadow: 0 4px 16px #00000018;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.graph-material {
+  width: 190px;
+  min-height: 200px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel, var(--bg));
+  overflow: hidden;
+  box-shadow: 0 3px 10px #0000000c;
+}
+.graph-material-art {
+  height: 146px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--hover);
+}
+.graph-material-art .preview-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.graph-material-art .preview-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.graph-material-art .office-card-summary {
+  height: 100%;
+  overflow: hidden;
+}
+.graph-material-caption {
+  padding: 12px;
+  line-height: 1.5;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.graph-reference {
+  width: 190px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel, var(--bg));
+  box-sizing: border-box;
+}
+.project-graph .react-flow__handle {
+  top: 50%;
+  left: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.project-graph .react-flow__node.is-picked {
+  border: 0;
+}
+.project-graph .is-picked .graph-material,
+.project-graph .is-picked .graph-reference {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.project-graph .project-root-node {
+  border: 0;
+}
+.graph-project-core span {
+  max-height: 96px;
+  overflow: auto;
+  line-height: 1.4;
+  max-width: 100%;
+}
+.project-graph-canvas {
+  position: relative;
+}
+.graph-force-panel {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 6;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  max-width: 210px;
+}
+.graph-force-panel summary {
+  cursor: pointer;
+}
+.graph-force-panel label {
+  display: grid;
+  gap: 6px;
+  margin-block: 10px;
+}
+.graph-force-panel input {
+  width: 180px;
+}
+.graph-material-image {
+  min-height: 0;
+}
+.graph-material-image .graph-material-art {
+  height: 190px;
+}
+.graph-material-image .preview-image {
+  object-fit: cover;
+}
+.graph-group-node {
+  width: 190px;
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.graph-group-node > div:not(.react-flow__handle) {
+  width: 140px;
+  min-height: 80px;
+  border-radius: 40px;
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.project-graph .react-flow__node-category {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: auto;
+}
+.file-area .project-graph {
+  padding: 14px;
+}
+
+.project-graph .react-flow__renderer {
+  overflow: clip;
+}
+/* 高亮仅改变线条样式，节点始终盖在线条之上。 */
+.project-graph .react-flow__edges {
+  z-index: 0 !important;
+}
+.project-graph .react-flow__nodes {
+  z-index: 1;
+}
+
+.graph-project-core {
+  font-size: 26px;
+  font-weight: 650;
+  padding: 12px;
+}
+.graph-group-node > div:not(.react-flow__handle) {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.project-graph .react-flow__edge-path {
+  transition: none;
+}
+/* 进退场透明度由单一 RAF 驱动，避免 CSS 再次插值留下短线。 */
+.project-graph.is-transitioning .react-flow__edge-path {
+  transition: none;
+}
+/* 节点弱化由统一透明度控制，底层连线由几何遮罩裁去。 */
+.graph-group-node > div:not(.react-flow__handle) {
+  position: relative;
+  gap: 8px;
+}
+.graph-expand-mark {
+  flex: 0 0 18px;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+}
+.graph-group-node[data-expanded="true"] > div:not(.react-flow__handle) {
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg));
+  border-width: 3px;
+}
+/* 状态标记放在角落，不挤占分类名称的排版宽度。 */
+.graph-expand-mark {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 16px;
+}
+/* 参数面板：折叠概览、分组调节与一致的标准操作。 */
+.project-graph .graph-force-panel {
+  padding: 0;
+  width: auto;
+  max-width: calc(100% - 24px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.project-graph .graph-force-panel[open] {
+  width: 292px;
+}
+.graph-force-panel > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  list-style: none;
+  user-select: none;
+}
+.graph-force-panel > summary::-webkit-details-marker {
+  display: none;
+}
+.graph-force-panel > summary > span {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.graph-force-panel > summary > small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.graph-force-panel .graph-force-chevron {
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+.graph-force-panel[open] .graph-force-chevron {
+  transform: rotate(180deg);
+}
+.graph-force-body {
+  max-height: min(68vh, 590px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 14px 14px;
+  scrollbar-gutter: stable;
+}
+.graph-force-body fieldset {
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.graph-force-body legend {
+  padding: 0 6px 0 0;
+  font-weight: 600;
+  font-size: 12px;
+}
+.graph-force-control + .graph-force-control {
+  margin-top: 14px;
+}
+.graph-force-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.graph-force-panel .graph-force-value label {
+  display: block;
+  margin: 0;
+  font-size: 13px;
+}
+.graph-force-panel .graph-force-value input {
+  width: 68px;
+  height: 28px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.graph-force-panel .graph-force-control > input[type="range"] {
+  width: 100%;
+  height: 22px;
+  margin: 6px 0 0;
+  accent-color: var(--accent);
+}
+.graph-force-control p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--ink) 78%, var(--bg));
+}
+.graph-force-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.graph-force-actions .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-force-panel .graph-force-chevron {
+    transition: none;
+  }
+}
+/* 单一坐标弹簧驱动节点；角标与一次性水波纹仅使用合成属性。 */
+.graph-expand-mark {
+  transition: transform 220ms ease;
+}
+.graph-group-node[data-expanded="true"] .graph-expand-mark {
+  transform: rotate(45deg);
+}
+.graph-group-node[data-expanded="true"] > div:not(.react-flow__handle)::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: graph-fan-ripple 560ms ease-out both;
+}
+@keyframes graph-fan-ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-expand-mark {
+    transition: none;
+  }
+  .graph-group-node[data-expanded="true"]
+    > div:not(.react-flow__handle)::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+/* 分类胶囊：布局尺寸稳定，触感仅在内部视觉层完成。 */
+.graph-group-node > div:not(.react-flow__handle) {
+  transition:
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+  transform-origin: center;
+}
+.graph-group-node > div:not(.react-flow__handle):hover {
+  transform: scale(1.05);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.graph-group-node > div:not(.react-flow__handle):active {
+  transform: scale(0.95);
+  transition-duration: 90ms;
+}
+.graph-group-node > div:not(.react-flow__handle):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 5px;
+}
+.graph-group-node[data-expanded="true"] > div:not(.react-flow__handle) {
+  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.graph-expand-mark {
+  transition:
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 180ms ease,
+    color 180ms ease;
+}
+.graph-group-node[data-expanded="true"] .graph-expand-mark {
+  background: var(--accent);
+  color: white;
+}
+.graph-group-node[data-pending="true"] .graph-expand-mark {
+  animation: graph-badge-loading 900ms linear infinite;
+}
+@keyframes graph-badge-loading {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.graph-group-node[data-expanded="true"] > div:not(.react-flow__handle)::after {
+  inset: auto;
+  width: 96px;
+  height: 96px;
+  left: calc(50% - 48px);
+  top: calc(50% - 48px);
+  border-radius: 50%;
+  animation: graph-fan-ripple 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes graph-fan-ripple {
+  from {
+    transform: scale(0.85);
+    opacity: 0.68;
+  }
+  to {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+.graph-focus-toggle {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.graph-focus-toggle input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+/* React Flow外层只做世界坐标定位，motion层只做开扇缩放，按钮独立处理触感。 */
+.graph-material-motion {
+  width: 190px;
+  transform-origin: center;
+}
+button.graph-material {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-color 160ms ease,
+    box-shadow 180ms ease;
+}
+button.graph-material:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 7px 20px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+button.graph-material:active {
+  transform: translateY(0) scale(0.94);
+  transition-duration: 90ms;
+  box-shadow: 0 1px 4px #00000016;
+}
+button.graph-material:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+.graph-card-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.project-graph .react-flow__edge-path {
+  transition: stroke-width 160ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-group-node > div:not(.react-flow__handle),
+  button.graph-material,
+  .graph-expand-mark,
+  .project-graph .react-flow__edge-path {
+    transition: none;
+  }
+  .graph-group-node > div:not(.react-flow__handle):hover,
+  .graph-group-node > div:not(.react-flow__handle):active,
+  button.graph-material:hover,
+  button.graph-material:active {
+    transform: none;
+  }
+  .graph-group-node[data-pending="true"] .graph-expand-mark {
+    animation: none;
+  }
+  .graph-group-node[data-expanded="true"]
+    > div:not(.react-flow__handle)::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+.graph-group-node[data-expanded="true"] > div:not(.react-flow__handle):hover {
+  box-shadow:
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 13%, transparent),
+    0 5px 16px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+button.graph-material {
+  overflow: visible;
+}
+button.graph-material .graph-material-art {
+  border-radius: 11px 11px 0 0;
+}
+button.graph-material-image .graph-material-art {
+  border-radius: 11px;
+}
+.graph-card-drag {
+  position: absolute;
+  top: -7px;
+  left: calc(50% - 22px);
+  width: 44px;
+  height: 14px;
+  z-index: 2;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.graph-card-drag::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 9px;
+  width: 26px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.graph-material-motion:hover .graph-card-drag {
+  opacity: 0.8;
+}
+.graph-card-drag:active {
+  cursor: grabbing;
+}
+.graph-material-art svg {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+/* 复选框不继承项目搜索输入的整行宽度与高度。 */
+:root .project-graph-toolbar .graph-focus-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+:root .project-graph-toolbar .graph-focus-toggle input[type="checkbox"] {
+  width: 15px;
+  min-width: 15px;
+  max-width: 15px;
+  height: 15px;
+  min-height: 15px;
+  max-height: 15px;
+  flex: 0 0 15px;
+  margin: 0;
+  padding: 0;
+}
+:root .project-graph-toolbar .graph-focus-toggle > span {
+  flex: 0 1 auto;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* 共享图谱节点反馈，拖动与点击不相互覆盖。 */
+.project-graph .graph-material { cursor:grab; user-select:none; }
+.project-graph .react-flow__node.dragging .graph-material { cursor:grabbing; transform:none; transition:none; box-shadow:0 6px 18px #0000001a; }
+.graph-project-core { transition:box-shadow 180ms ease; }
+.graph-project-core:hover { box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 12%,transparent),0 5px 16px #00000018; }
+.project-graph .react-flow__node:focus-visible { outline:none; }
+.project-graph .react-flow__node:focus-visible .graph-project-core { outline:2px solid var(--accent); outline-offset:4px; }
+
+/* 鼠标指针表达点击动作，拖动状态统一覆盖悬浮反馈。 */
+.project-graph .react-flow__pane { cursor: grab; }
+.project-graph .react-flow__pane.dragging { cursor: grabbing; }
+.project-graph .graph-project-core { cursor: grab; user-select: none; }
+.project-graph .graph-group-node > [role="button"] { cursor: zoom-in; }
+.project-graph .graph-group-node[data-expanded="true"] > [role="button"] { cursor: zoom-out; }
+.project-graph .graph-group-node[data-pending="true"] > [role="button"] { cursor: progress; }
+.project-graph .graph-material { cursor: pointer; }
+.project-graph .graph-card-drag { cursor: grab; }
+.project-graph.is-dragging .react-flow__node,
+.project-graph.is-dragging .graph-group-node > [role="button"],
+.project-graph.is-dragging .graph-project-core,
+.project-graph.is-dragging .graph-material,
+.project-graph.is-dragging .graph-card-drag { cursor: grabbing; }
+.project-graph.is-dragging .graph-group-node > [role="button"]:hover,
+.project-graph.is-dragging .graph-group-node > [role="button"]:active,
+.project-graph.is-dragging .graph-material:hover,
+.project-graph.is-dragging .graph-material:active { transform: none; }
+
+
+.project-graph-canvas:focus-visible {
+  outline-offset: -2px;
+}
+
+.project-graph .graph-keyboard-controls {
+  gap: 3px;
+  padding: 4px;
+  margin: 12px;
+  border: 1px solid var(--control-edge);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--control-shadow);
+}
+
+.project-graph .graph-keyboard-controls button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  fill: none;
+}
+
+.project-graph .graph-keyboard-controls button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.project-graph .graph-keyboard-controls button svg {
+  max-width: 16px;
+  max-height: 16px;
+  fill: none;
+}
+
+.content-body:has(.floating-batch-actions) .graph-keyboard-controls {
+  bottom: 48px;
+}

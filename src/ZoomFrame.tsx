@@ -62,6 +62,7 @@ export function ZoomFrame({
   }, [document, token]);
   useLayoutEffect(() => {
     restored.current = false;
+    if (frame.current) delete frame.current.dataset.viewReady;
   }, [content]);
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -109,7 +110,10 @@ export function ZoomFrame({
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
       srcDoc={content}
-      onLoad={sync}
+      onLoad={(e) => {
+        e.currentTarget.dataset.viewReady = "true";
+        sync();
+      }}
     />
   );
 }

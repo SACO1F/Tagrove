@@ -1,0 +1,124 @@
+.visual-search {
+  margin: 8px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 12px;
+  max-height: 46vh;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.visual-search summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.visual-search p {
+  margin: 10px 0;
+  line-height: 1.6;
+}
+.visual-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.visual-actions input {
+  flex: 1;
+  min-width: 180px;
+  max-width: 650px;
+}
+.visual-path {
+  overflow-wrap: anywhere;
+}
+.visual-results {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: grid;
+  gap: 6px;
+}
+.visual-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.visual-results button {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.visual-results small {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.visual-pack-path {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.visual-session-settings {
+  margin: 16px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.visual-session-settings legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.visual-session-settings label {
+  display: grid;
+  gap: 6px;
+}
+.visual-preference-toggle {
+  display: flex !important;
+  align-items: center;
+  gap: 8px !important;
+}
+.visual-preference-toggle input {
+  margin: 0;
+  flex: 0 0 auto;
+}
+.visual-preference-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+.visual-preference-fields label {
+  min-width: 0;
+}
+.visual-preference-fields input,
+.visual-preference-fields .glide-select-trigger {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+}
+.visual-preference-explanation {
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+}
+.visual-preference-sources {
+  padding-left: 20px;
+}
+.visual-preference-sources li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.visual-preference-sources button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.visual-search details:not([open]) > :not(summary) {
+  display: none;
+}

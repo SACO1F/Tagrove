@@ -26,14 +26,8 @@
 .floating-shell .button {
   border-radius: 12px;
   border: 1px solid var(--control-edge);
-  background: linear-gradient(
-    180deg,
-    var(--glass-strong),
-    var(--glass-surface)
-  );
-  box-shadow:
-    var(--control-shadow),
-    inset 0 1px 0 var(--control-highlight);
+  background: var(--panel);
+  box-shadow: var(--control-shadow);
   font-weight: 550;
   transition:
     background 160ms ease,
@@ -45,9 +39,7 @@
   background: var(--accent);
   border-color: transparent;
   color: var(--bg);
-  box-shadow:
-    0 2px 5px color-mix(in srgb, var(--accent) 18%, transparent),
-    inset 0 1px 0 #ffffff20;
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .app-shell .button:active:not(:disabled),
 .floating-shell .button:active:not(:disabled),
@@ -71,15 +63,12 @@
   font-weight: 500;
 }
 .app-shell .main-nav button.active {
-  background: color-mix(in srgb, var(--accent-soft) 60%, var(--glass-strong));
-  box-shadow:
-    inset 0 1px 0 var(--control-highlight),
-    0 2px 8px #183a2608;
+  background: var(--accent-soft);
+  box-shadow: var(--control-shadow);
 }
 .app-shell .search-box,
 .app-shell .tag-input,
 .modal input:not([type="checkbox"]),
-.modal select,
 .modal textarea {
   border-radius: 11px;
   border-color: var(--control-edge);
@@ -99,11 +88,9 @@
 }
 .app-shell .view-controls button[aria-pressed="true"],
 .segmented button[aria-pressed="true"] {
-  background: var(--glass-strong);
+  background: var(--panel);
   color: var(--accent);
-  box-shadow:
-    0 1px 4px #00000012,
-    inset 0 1px 0 var(--control-highlight);
+  box-shadow: var(--control-shadow);
 }
 .app-shell .selection-actions {
   display: flex;
@@ -279,35 +266,18 @@
   overflow-wrap: anywhere;
 }
 /* Shared translucent action glass for both windows. */
-:root {
-  --tag-action-fill: linear-gradient(145deg, #ffffffa3, #e6f2e67a);
-  --tag-action-hover: linear-gradient(145deg, #ffffffbd, #e6f2e694);
-  --tag-action-edge: transparent;
-  --tag-action-highlight: #ffffffb3;
-  --tag-action-shadow: 0 6px 22px #163c301c;
-}
-:root[data-theme="dark"] {
-  --tag-action-fill: linear-gradient(145deg, #385b49a3, #203e327a);
-  --tag-action-hover: linear-gradient(145deg, #406550bd, #26473594);
-  --tag-action-edge: transparent;
-  --tag-action-highlight: #ffffff2e;
-  --tag-action-shadow: 0 6px 22px #00000033;
-}
-.app-shell .tag-fab,
-.palette-stage .glass-add,
-:root[data-theme="dark"] .palette-stage .glass-add {
-  background: var(--tag-action-fill);
+.palette-stage .glass-add {
+  background: var(--panel);
   color: var(--accent);
-  border: 1px solid var(--tag-action-edge);
-  box-shadow: var(--tag-action-shadow);
-  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--control-edge);
+  box-shadow: var(--control-shadow);
 }
-.app-shell .tag-fab:hover:not(:disabled),
-.palette-stage .glass-add:hover:not(:disabled),
-:root[data-theme="dark"] .palette-stage .glass-add:hover:not(:disabled) {
-  background: var(--tag-action-hover);
-  filter: none;
+
+.palette-stage .glass-add:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--accent);
 }
+
 .app-shell .sidebar-bottom {
   display: flex;
   flex-direction: column;
@@ -545,27 +515,6 @@
   }
 }
 
-.filter-reveal {
-  display: grid;
-  grid-template-rows: 0fr;
-  flex-shrink: 0;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 180ms ease,
-    visibility 0s 260ms;
-}
-.filter-reveal.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
-}
-.filter-clip {
-  min-height: 0;
-  overflow: hidden;
-}
 .app-shell .file-area {
   scrollbar-gutter: stable;
   overflow-anchor: none;
@@ -601,10 +550,8 @@
   width: 29px;
   height: 29px;
   border-radius: 8px;
-  background: var(--glass-strong);
-  box-shadow:
-    0 1px 4px #00000012,
-    inset 0 1px 0 var(--control-highlight);
+  background: var(--panel);
+  box-shadow: var(--control-shadow);
   pointer-events: none;
   transform: translateX(0);
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -630,11 +577,6 @@
 @media (prefers-reduced-motion: reduce) {
   .app-shell .view-controls::before,
   .app-shell .view-controls button svg {
-    transition: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .filter-reveal {
     transition: none;
   }
 }

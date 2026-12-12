@@ -524,3 +524,19 @@ fn tag_drop_tilt_preference_is_boolean_and_survives_restart() {
     let store = Store::open(root.path()).unwrap();
     assert_eq!(store.bootstrap().unwrap()["settings"]["tagDropTilt"], false);
 }
+
+#[test]
+fn remembered_close_action_persists_and_invalid_values_preserve_the_choice() {
+    let dir = crate::fsops::TmpDir::new();
+    let root = dir.path().join("library");
+    for value in ["background", "exit", "ask"] {
+        let mut store = Store::open(&root).unwrap();
+        store.save_settings(&json!({"key":"closeAction","value":value})).unwrap();
+        for invalid in [json!("cancel"), json!(true), json!(""), json!(null)] {
+            assert!(store.save_settings(&json!({"key":"closeAction","value":invalid})).is_err());
+            assert_eq!(store.bootstrap().unwrap()["settings"]["closeAction"],value);
+        }
+        drop(store);
+        assert_eq!(Store::open(&root).unwrap().bootstrap().unwrap()["settings"]["closeAction"],value);
+    }
+}

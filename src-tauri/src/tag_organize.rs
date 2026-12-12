@@ -71,6 +71,11 @@ impl Store {
         {
             return Err(err("INVALID_INPUT", "筛选条件超出支持范围"));
         }
+        if q.date_basis=="viewed" {return Err(err("COLLECTION_VIEWED_UNSUPPORTED","本版集合尚不能保存查看时间，请使用当前筛选查询"));}
+        if !["","modified"].contains(&q.date_basis.as_str()) {
+            return Err(err("COLLECTION_DATE_BASIS","加入时间可用于当前查找；旧版集合无法保留该依据，暂不能保存为集合"));
+        }
+        if !q.date_timezone.is_empty(){crate::query_dates::timezone(&q.date_timezone)?;}
         let tags = self.tags()?;
         q.source_host = crate::web_reading::host_filter(&q.source_host)?;
         if !["", "web_page", "web_excerpt", "web_image"].contains(&q.capture_kind.as_str()) {

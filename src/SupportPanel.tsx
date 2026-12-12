@@ -79,9 +79,7 @@ export function DiagnosticPanel() {
   }
   return (
     <div className="modal-content diagnostic-panel">
-      <p className="muted">
-        {ui("报告仅包含版本、计数和任务状态，供你自行分享给开发者。")}
-      </p>
+      <></>
       <pre aria-label={ui("诊断报告预览")} tabIndex={0}>
         {text || ui("正在生成…")}
       </pre>

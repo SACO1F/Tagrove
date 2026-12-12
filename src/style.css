@@ -537,12 +537,20 @@ button svg {
   background: none;
   font-size: calc(12px * var(--ui-font-scale, 1));
 }
-.search-box input:focus-visible {
+/* Search fields share the same focus ring in the workspace and dialogs. */
+.search-box input:focus-visible,
+.search-focus-group > input:focus-visible {
   outline: none;
 }
-.search-box:focus-within {
+.search-box:focus-within,
+.search-focus-group:focus-within,
+:root :is(input, textarea).search-focus:focus {
+  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
+}
+:root .floating-search input.search-focus:focus {
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 2px var(--accent-soft);
 }
 kbd {
   font-family: inherit;
@@ -635,42 +643,6 @@ kbd {
 .filter-choices button[aria-pressed="true"] {
   color: var(--accent);
   background: var(--accent-soft);
-}
-.filter-tag-list {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  max-height: 85px;
-  overflow: auto;
-  margin: 0 0 13px 66px;
-}
-.filter-tag {
-  display: flex;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  max-width: 100%;
-  overflow: hidden;
-}
-.filter-tag button {
-  display: flex;
-  align-items: center;
-  padding: 4px 7px;
-  font-size: calc(10px * var(--ui-font-scale, 1));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.filter-tag button + button {
-  border-left: 1px solid var(--line);
-  padding: 4px;
-}
-.filter-tag.included {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-.filter-tag.excluded {
-  color: var(--danger);
-  border-color: var(--danger);
 }
 .directory-filter {
   font-size: calc(10px * var(--ui-font-scale, 1));
@@ -1580,15 +1552,6 @@ kbd {
   margin-left: auto;
   color: var(--muted);
 }
-.sidebar-tag-edit {
-  color: var(--muted);
-  opacity: 0.55;
-  flex-shrink: 0;
-}
-.sidebar-tag-row:hover .sidebar-tag-edit,
-.sidebar-tag-row:focus-within .sidebar-tag-edit {
-  opacity: 1;
-}
 .tag-fab {
   position: fixed;
   right: 28px;
@@ -1691,9 +1654,6 @@ kbd {
   font-size: calc(10px * var(--ui-font-scale, 1));
   color: var(--muted);
   margin-top: 4px;
-}
-.setting-row select {
-  font-size: calc(11px * var(--ui-font-scale, 1));
 }
 .segmented {
   display: flex;
@@ -2543,6 +2503,9 @@ kbd {
   cursor: pointer;
   color: var(--muted);
   font-size: calc(12px * var(--ui-font-scale, 1));
+}
+.transfer-preview details:not([open]) > ul {
+  display: none;
 }
 .transfer-preview ul {
   list-style: none;

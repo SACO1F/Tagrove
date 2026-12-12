@@ -1,0 +1,36 @@
+.ocr-diagnostics {
+  margin-block: 16px;
+  min-width: 0;
+}
+.ocr-diagnostics summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.ocr-diagnostics p {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.ocr-diagnostics input {
+  width: 100%;
+  min-width: 0;
+}
+.ocr-asset-list {
+  list-style: none;
+  padding: 0;
+}
+.ocr-asset-list li {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ocr-asset-list code {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.ocr-asset-list small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}

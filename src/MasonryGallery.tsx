@@ -236,56 +236,54 @@ export function MasonryGallery({
     )
       return;
     const animations: Animation[] = [];
-    const frame = requestAnimationFrame(() => {
-      gallery.current
-        ?.querySelectorAll<HTMLButtonElement>(".masonry-card")
-        .forEach((card) => {
-          const before = snapshot.get(card.dataset.fileId || "");
-          if (!before) return;
-          const after = card.getBoundingClientRect();
-          if (after.width <= 0 || after.height <= 0) return;
-          const sx = before.width / after.width;
-          const sy = before.height / after.height;
-          const timing = {
-            duration: 300,
-            easing: "cubic-bezier(0.42, 0, 0.58, 1)",
-          };
-          const start = document.timeline.currentTime;
-          const motion = card.animate(
+    {
+      // Install FLIP transforms before paint, not on the following frame.
+      // Batch geometry reads; use one transform per card, without child layers.
+      const moves = Array.from(
+        gallery.current?.querySelectorAll<HTMLButtonElement>(".masonry-card") ??
+          [],
+      ).flatMap((card) => {
+        const before = snapshot.get(card.dataset.fileId || "");
+        if (!before) return [];
+        const after = card.getBoundingClientRect();
+        const x = before.left - after.left,
+          y = before.top - after.top;
+        return after.width > 0 &&
+          after.height > 0 &&
+          (Math.abs(x) > 1 ||
+            Math.abs(y) > 1 ||
+            Math.abs(before.width - after.width) > 1 ||
+            Math.abs(before.height - after.height) > 1)
+          ? [
+              {
+                card,
+                x,
+                y,
+                sx: before.width / after.width,
+                sy: before.height / after.height,
+              },
+            ]
+          : [];
+      });
+      for (const { card, x, y, sx, sy } of moves) {
+        animations.push(
+          card.animate(
             [
               {
-                transform: `translate(${before.left - after.left}px, ${before.top - after.top}px) scale(${sx}, ${sy})`,
+                transformOrigin: "top left",
+                transform: `translate(${x}px, ${y}px) scale(${sx}, ${sy})`,
               },
-              { transform: "translate(0, 0) scale(1, 1)" },
+              {
+                transformOrigin: "top left",
+                transform: "translate(0, 0) scale(1, 1)",
+              },
             ],
-            timing,
-          );
-          motion.startTime = start;
-          animations.push(motion);
-          // Image/frame geometry changes, but the UI inside must retain its
-          // type size and icon proportions. A sampled reciprocal follows the
-          // parent scale throughout the same eased timeline, not just at its
-          // endpoints. Individual `scale` preserves hover/check transforms.
-          const compensation = Array.from({ length: 65 }, (_, index) => {
-            const progress = index / 64;
-            return {
-              offset: progress,
-              scale: `${1 / (sx + (1 - sx) * progress)} ${1 / (sy + (1 - sy) * progress)}`,
-            };
-          });
-          card
-            .querySelectorAll<HTMLElement | SVGElement>(
-              ".preview-placeholder > svg, .extension-stamp, .gallery-tag, .gallery-caption > .file-name, .gallery-document-title, .favorite-mark, .selection-check, .gallery-ai-mark, .gallery-status",
-            )
-            .forEach((element) => {
-              const counter = element.animate(compensation, timing);
-              counter.startTime = start;
-              animations.push(counter);
-            });
-        });
-    });
+            { duration: 260, easing: "cubic-bezier(.42,0,.58,1)" },
+          ),
+        );
+      }
+    }
     return () => {
-      cancelAnimationFrame(frame);
       animations.forEach((animation) => animation.cancel());
     };
   }, [

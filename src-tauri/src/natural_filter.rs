@@ -159,7 +159,7 @@ impl Store {
             ));
         }
         Ok(
-            json!({"query":q,"rules":rules,"anchor":anchor,"warnings":["仅应用下列条件；未列出的描述不会被解释。多个类型匹配任一类型，包含标签需全部满足。日期按修改时间筛选。应用后将替换当前筛选。"]}),
+            json!({"query":q,"plan":crate::query_plan::QueryPlan::from_legacy_rules(&q,text),"rules":rules,"anchor":anchor,"warnings":["仅应用下列条件；未列出的描述不会被解释。多个类型匹配任一类型，包含标签需全部满足。日期按修改时间筛选。应用后将替换当前筛选。"]}),
         )
     }
 }

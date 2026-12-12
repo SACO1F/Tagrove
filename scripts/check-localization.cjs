@@ -20,12 +20,16 @@ for (const [key, value] of Object.entries(e.english)) {
     key + ": placeholder mismatch",
   );
 }
-for (const name of fs
-  .readdirSync("src")
-  .filter((x) => /\.tsx?$/.test(x) && !x.startsWith("locale-"))) {
+function sourceFiles(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const file = directory + "/" + entry.name;
+    return entry.isDirectory() ? sourceFiles(file) : /\.tsx?$/.test(entry.name) && !entry.name.startsWith("locale-") ? [file] : [];
+  });
+}
+for (const name of sourceFiles("src")) {
   const f = ts.createSourceFile(
     name,
-    fs.readFileSync("src/" + name, "utf8"),
+    fs.readFileSync(name, "utf8"),
     ts.ScriptTarget.Latest,
     true,
     name.endsWith("tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,

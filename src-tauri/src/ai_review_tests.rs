@@ -245,7 +245,7 @@ fn review_history_survives_reopen_and_backup_old_backup_has_no_history() {
             .conn
             .pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
             .unwrap(),
-        7
+        crate::db::CURRENT_SCHEMA_VERSION
     );
 }
 

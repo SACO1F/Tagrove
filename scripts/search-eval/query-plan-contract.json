@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "description": "Frozen Rust/TypeScript public wire contract. Hand-specified expectations; no internal candidate IDs.",
+  "cases": [
+    {
+      "id": "legacy-defaults",
+      "query": {},
+      "plan": {
+        "version": 1,
+        "rawText": "",
+        "constraints": {
+          "scope": "",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": null
+        },
+        "semanticText": "",
+        "interpretedSpans": [],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "",
+          "direction": "",
+          "offset": 0,
+          "limit": 0
+        },
+        "interpretation": "legacyQuery",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "all-public-fields",
+      "query": {
+        "scope": "starred",
+        "text": "社区 ☔️ café",
+        "searchMode": "unified",
+        "searchScope": "all",
+        "semanticSession": "opaque-fixture-session",
+        "include": ["tag-a", "tag-b"],
+        "exclude": ["tag-x"],
+        "mode": "any",
+        "kinds": ["pdf", "text"],
+        "status": "available",
+        "directory": "D:\\合成资料\\社区",
+        "recursive": true,
+        "sourceHost": "example.org",
+        "captureKind": "web_page",
+        "from": 1790208000000,
+        "to": 1792800000000,
+        "sort": "relevance",
+        "direction": "desc",
+        "offset": 20,
+        "limit": 10
+      },
+      "plan": {
+        "version": 1,
+        "rawText": "社区 ☔️ café",
+        "constraints": {
+          "scope": "starred",
+          "kinds": ["pdf", "text"],
+          "includeTagIds": ["tag-a", "tag-b"],
+          "excludeTagIds": ["tag-x"],
+          "tagMode": "any",
+          "status": "available",
+          "directory": "D:\\合成资料\\社区",
+          "recursive": true,
+          "sourceHost": "example.org",
+          "captureKind": "web_page",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1790208000000,
+            "toExclusive": 1792800000000,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "社区 ☔️ café",
+        "interpretedSpans": [],
+        "unresolved": [],
+        "retrieval": "supplement",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "all",
+          "semanticSession": "opaque-fixture-session",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 20,
+          "limit": 10
+        },
+        "interpretation": "legacyQuery",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "content-one-sided-date",
+      "query": {
+        "text": "坡道",
+        "searchMode": "content",
+        "searchScope": "body",
+        "to": 1792800000000,
+        "sort": "modified",
+        "direction": "asc",
+        "limit": 5
+      },
+      "plan": {
+        "version": 1,
+        "rawText": "坡道",
+        "constraints": {
+          "scope": "",
+          "kinds": [],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": null,
+            "toExclusive": 1792800000000,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "坡道",
+        "interpretedSpans": [],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "content",
+          "searchScope": "body",
+          "semanticSession": "",
+          "sort": "modified",
+          "direction": "asc",
+          "offset": 0,
+          "limit": 5
+        },
+        "interpretation": "legacyQuery",
+        "remainderStatus": "preserved"
+      }
+    }
+  ]
+}

@@ -363,7 +363,6 @@
 }
 .workspace-split > .inspector-reveal {
   transition:
-    width 260ms cubic-bezier(0.42, 0, 0.58, 1),
     opacity 180ms ease,
     visibility 0s 260ms;
 }
@@ -487,6 +486,8 @@
   gap: 8px;
 }
 .inspector-tabs-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 32px);
   gap: 6px;
   min-height: 36px;
 }
@@ -665,3 +666,42 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+/* The layout commits once; only the detail surface moves during reveal. */
+.workspace-split > .inspector-reveal > .inspector { transform: translateX(100%); transition: transform 260ms cubic-bezier(.42,0,.58,1); }
+.workspace-split > .inspector-reveal.is-open > .inspector { transform: translateX(0); }
+@media (prefers-reduced-motion: reduce) { .workspace-split > .inspector-reveal > .inspector { transition: none; } }
+
+/* 工具栏按实际资料列宽排布，详情栏打开后仍保持完整操作组。 */
+.workspace-file-column[data-size="compact"] .content-meta,
+.workspace-file-column[data-size="narrow"] .content-meta { display:flex; flex-direction:column; align-items:stretch; }
+.app-shell .workspace-file-column:not([data-size="wide"]) .content-meta .file-tools { margin-left:0; width:100%; justify-content:space-between; flex-wrap:wrap; }
+.app-shell .workspace-file-column:not([data-size="wide"]) .sort-control { flex-wrap:nowrap; }
+.workspace-file-column:not([data-size="wide"]) .toolbar { display:flex; flex-wrap:wrap; align-items:center; }
+.workspace-file-column:not([data-size="wide"]) .toolbar .view-controls { margin-left:auto; flex-shrink:0; }
+.workspace-file-column[data-size="narrow"] .page-heading { display:grid; grid-template-columns:1fr; }
+.workspace-file-column[data-size="narrow"] .page-heading .add-wrapper { margin-left:0; justify-self:start; }
+.workspace[data-tags-page="true"] > :not(.tag-management-page) { display:none !important; }
+.tag-management-page { width:100%; height:100%; overflow:auto; background:var(--bg); }
+.tag-management-page > .page-heading { display:flex; align-items:center; justify-content:space-between; }
+.tag-management-page .tag-management-body { padding:0 32px 32px; max-width:1100px; margin:0 auto; }
+.tag-management-page .tag-manager-list { max-height:none; overflow:visible; }
+.tag-management-page .modal-content { padding:16px 0; }
+.tag-management-page .tag-manager-row { flex-wrap:wrap; }
+/* Search and filter share one anchor; the panel never participates in gallery layout. */
+.workspace-file-column .page-heading { overflow: visible; position: relative; z-index: 3; }
+.workspace-file-column .heading-search.tokenized-search { display: block; position: relative; min-width: 0; height: auto; }
+.app-shell .heading-search.tokenized-search .unified-search-box { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; width: 100%; min-height: 36px; height: auto; padding: 4px 7px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: visible; }
+.app-shell .heading-search.tokenized-search .unified-search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.workspace-file-column .heading-search.tokenized-search .unified-search-box > input { flex: 1 1 110px; min-width: 60px; width: 0; height: 26px; padding: 0 3px; background: transparent; border: 0; outline: none; }
+.search-leading-icon { flex: none; color: var(--muted); }
+.search-semantic-toggle { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 6px; padding: 5px 7px; background: transparent; color: var(--muted); font-size: 11px; }
+.search-semantic-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--accent); }
+.workspace-file-column .heading-search.tokenized-search { display: flex; align-items: flex-start; gap: 8px; }
+.app-shell .heading-search.tokenized-search .unified-search-box { flex: 1; min-width: 0; }
+@container shiqian-files (max-width: 660px) {
+  .workspace-file-column .page-heading:has(.tokenized-search.is-open) h1 { display: none; }
+  .workspace-file-column .heading-search.tokenized-search { flex-wrap: wrap; }
+}
+/* Canvas overlays remain below search popovers in the heading stacking context. */
+.workspace-file-column > .content-body { position:relative; z-index:0; }

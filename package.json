@@ -14,13 +14,19 @@
     "desktop": "tauri dev",
     "package": "tauri build",
     "test:core": "cargo test --manifest-path src-tauri/Cargo.toml --lib",
+    "test:query-plan": "node scripts/check-query-plan-contract.mjs && cargo test --locked --manifest-path src-tauri/tests/core-harness/Cargo.toml --lib query_plan::tests",
+    "test:query-parser": "node scripts/check-query-plan-contract.mjs && cargo test --locked --manifest-path src-tauri/tests/core-harness/Cargo.toml --lib query_parser::tests",
+    "test:query-date": "node scripts/check-query-plan-contract.mjs && cargo test --locked --manifest-path src-tauri/tests/core-harness/Cargo.toml --lib query_dates::tests",
     "format": "prettier --write src scripts/*.cjs scripts/*.mjs *.json vite.config.ts && cargo fmt --manifest-path src-tauri/Cargo.toml",
-    "test:auto-tags": "cargo test --manifest-path src-tauri/tests/core-harness/Cargo.toml --lib"
+    "test:auto-tags": "cargo test --manifest-path src-tauri/tests/core-harness/Cargo.toml --lib",
+    "test:query-execute": "node scripts/check-query-plan-contract.mjs && cargo test --locked --manifest-path src-tauri/tests/core-harness/Cargo.toml --lib retrieval::tests",
+    "test:content-anchor": "node scripts/check-anchor-contract.mjs && cargo test --locked --manifest-path src-tauri/tests/core-harness/Cargo.toml --lib anchors::tests"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.13.0",
     "@tauri-apps/api": "^2.10.1",
     "@tauri-apps/plugin-dialog": "^2.6.0",
+    "@xyflow/react": "12.12.0",
     "dompurify": "^3.4.17",
     "lucide-react": "^0.577.0",
     "marked": "^18.1.1",
@@ -36,6 +42,6 @@
     "@vitejs/plugin-react": "latest",
     "prettier": "3.9.9",
     "typescript": "^5.9.0",
-    "vite": "^8.3.1"
+    "vite": "8.3.3"
   }
 }

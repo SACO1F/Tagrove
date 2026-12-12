@@ -183,7 +183,7 @@ export function DateFilter({
         }}
       />
       <button
-        className="icon-button date-calendar-trigger"
+        className="date-calendar-trigger"
         ref={trigger}
         aria-label={tf("选择{0}", label)}
         aria-haspopup="dialog"

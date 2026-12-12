@@ -39,7 +39,7 @@ jobs:
       - name: Run core regressions including crash recovery
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
       - name: Build native application
-        run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml
+        run: npm run tauri -- build --no-bundle -- --locked
 
 # This workflow checks source/build health. It neither publishes a release nor
 # claims installer, physical mouse, mixed-DPI, or another computer acceptance.

@@ -1,3 +1,4 @@
+import { updateResizeGlow } from "./resizeGlow";
 import { t as ui, tf } from "./i18n";
 import { useRef, type PointerEvent } from "react";
 
@@ -57,7 +58,9 @@ export function SidebarResizeHandle({
       aria-valuenow={collapsed ? SIDEBAR_CLOSED : width}
       aria-valuetext={collapsed ? ui("已收起") : tf("{0} 像素", width)}
       data-tooltip={ui("拖动调整宽度；向左缩小可收起")}
+      onPointerEnter={updateResizeGlow}
       onPointerDown={(e) => {
+        updateResizeGlow(e);
         if (e.button !== 0 || !e.isPrimary) return;
         e.preventDefault();
         e.currentTarget.focus({ preventScroll: true });
@@ -71,6 +74,7 @@ export function SidebarResizeHandle({
         onResizing(true);
       }}
       onPointerMove={(e) => {
+        updateResizeGlow(e);
         const current = drag.current;
         if (!current || current.pointer !== e.pointerId) return;
         const raw =

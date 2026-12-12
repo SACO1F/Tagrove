@@ -510,6 +510,7 @@ export default function Floating() {
           </div>
           <div className="floating-search">
             <input
+              className="search-focus"
               aria-label={ui("查找标签")}
               placeholder={ui("查找标签")}
               value={tagQuery}
@@ -708,7 +709,7 @@ export default function Floating() {
                   </TagBranch>
                 ))}
               {!pinned.length && (
-                <p className="floating-empty">{ui("添加常用标签，开始标注")}</p>
+                <></>
               )}
             </div>
             <button
@@ -943,6 +944,7 @@ export default function Floating() {
               <input
                 autoFocus
                 aria-label={ui("标签名称")}
+                className="search-focus"
                 placeholder={ui("搜索或新建标签")}
                 value={name}
                 disabled={busy}

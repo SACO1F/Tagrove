@@ -1,3 +1,5 @@
+import { PdfOcr } from "./PdfOcr";
+import type { OcrLine } from "./ocr";
 import { t as ui, tf } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -20,6 +22,7 @@ import "./pdf-reader.css";
 import { PreviewLoading } from "./PreviewLoading";
 import { ReaderZoomControl, useZoomWheel } from "./ReaderZoom";
 import { useReadingValue, useReadingPosition } from "./ReadingState";
+import { readerLocation } from "./search/anchors";
 
 export function PdfReader({
   file,
@@ -28,10 +31,11 @@ export function PdfReader({
   file: LocalFile;
   engine?: string;
 }) {
-  const target = file.contentMatch?.location;
+  const target = readerLocation(file);
   const targetPage = target?.kind === "pdf" ? target.page : undefined;
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [page, setPage] = useState(1);
+  const [ocrHit, setOcrHit] = useState<OcrLine>();
   const [draft, setDraft] = useState("1");
   const [zoom, setZoom] = useReadingValue<PdfZoom>("pdfZoom", "page");
   const position = useReadingPosition();
@@ -285,6 +289,9 @@ export function PdfReader({
           </button>
         )}
       </div>
+      {doc && !engine && !stopped && !error && (
+        <PdfOcr file={file} doc={doc} page={page} onHit={setOcrHit} />
+      )}
       <div
         ref={viewport}
         className="pdf-viewport is-continuous"
@@ -294,6 +301,7 @@ export function PdfReader({
         {doc && !error && !stopped && !passwordPrompt && (
           <PdfContinuousPages
             doc={doc}
+            ocrHit={ocrHit}
             viewport={viewport}
             navigation={surface}
             width={width}
@@ -323,7 +331,7 @@ export function PdfReader({
           <div className="pdf-message" role="alert">
             <AlertCircle size={24} />
             <span>{error}</span>
-            <small>{ui("可以使用下方按钮打开原文件")}</small>
+            <></>
             <button className="button" onClick={retry}>
               <RotateCcw size={15} />
               {ui("重试")}
@@ -354,7 +362,7 @@ export function PdfReader({
             <button className="button primary" type="submit">
               {ui("解锁阅读")}
             </button>
-            <small>{ui("密码仅用于本次本地阅读")}</small>
+            <></>
           </form>
         ) : (
           loading && (

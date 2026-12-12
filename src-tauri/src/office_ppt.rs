@@ -64,7 +64,7 @@ pub(super) fn document(z: &mut zip::ZipArchive<File>, budget: &mut usize) -> Res
         let rel_path = format!("ppt/slides/_rels/{name}.rels");
         let mut pictures = vec![];
         let mut omitted = 0;
-        if z.file_names().any(|n| n == rel_path) {
+        if has_entry(z, &rel_path)? {
             let rels = entry(z, &rel_path, budget)?;
             let mut media = vec![];
             rels.all("Relationship", &mut media);

@@ -1,0 +1,165 @@
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.settings-page-heading {
+  padding: 28px 32px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.settings-page-heading h1 {
+  font-size: 26px;
+  margin: 0 0 8px;
+}
+.settings-page-heading p,
+.settings-page-section-title p {
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.65;
+}
+.settings-page-layout {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.settings-page-nav {
+  overflow: auto;
+  padding: 20px 12px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-page-nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border-radius: 9px;
+  padding: 12px;
+  font-size: 13px;
+  min-height: 44px;
+}
+.settings-page-nav button svg {
+  flex-shrink: 0;
+}
+.settings-page-nav button[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.settings-page-scroll {
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  scrollbar-gutter: stable;
+  padding: 28px 32px 48px;
+}
+.settings-page-section-title,
+.settings-page-content {
+  max-width: 880px;
+}
+.settings-page-section-title {
+  margin-bottom: 24px;
+}
+.settings-page-section-title h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.settings-page .settings-page-content {
+  padding: 0;
+  overflow: visible;
+}
+.settings-page-group[hidden] {
+  display: none;
+}
+.settings-page-group > section {
+  padding: 20px 0;
+  border-bottom: 0;
+}
+.settings-page-group h3 {
+  font-size: 15px;
+  margin: 0 0 18px;
+}
+.settings-page .setting-row {
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.settings-page .setting-row > div:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings-page .data-location {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.settings-page .settings-buttons {
+  flex-wrap: wrap;
+}
+@media (max-width: 1100px) {
+  .settings-page-layout {
+    grid-template-columns: 172px minmax(0, 1fr);
+  }
+  .settings-page-scroll {
+    padding: 24px;
+  }
+  .settings-page-nav {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 760px) {
+  .settings-page-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .settings-page-nav {
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    flex: 0 0 auto;
+    padding: 8px;
+    overflow: auto;
+  }
+  .settings-page-nav button {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .settings-page-scroll {
+    padding: 20px;
+  }
+  .settings-page-heading {
+    padding: 20px;
+  }
+}
+
+.settings-page-host {
+  height: 100%;
+  min-height: 0;
+}
+.settings-page-host[hidden] {
+  display: none;
+}
+
+.sidebar-bottom > button[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.settings-page-heading > .button {
+  margin-top: 12px;
+}
+
+.settings-page .settings-page-nav > button[aria-current="page"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  color: var(--accent);
+}
+
+.app-shell .settings-page-heading h1,.app-shell .tag-management-page h1 { font-size:28px; line-height:1.25; }
+.app-shell .settings-page-section-title h2 { font-size:22px; line-height:1.35; }
+.app-shell .settings-page-content h3 { font-size:16px; line-height:1.45; font-weight:600; }
+.app-shell .settings-page-content .setting-row strong { font-size:14px; line-height:1.5; }
+.app-shell .page-heading h1 { font-size:28px; }

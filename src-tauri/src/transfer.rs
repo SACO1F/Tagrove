@@ -21,6 +21,10 @@ use std::{
 use unicode_segmentation::UnicodeSegmentation;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
+#[path = "transfer/project_data.rs"]
+mod project_data;
+use project_data::Bundle;
+
 const MAX_FILES: usize = 10_000;
 const MAX_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_MANIFEST: u64 = 32 * 1024 * 1024;
@@ -137,10 +141,32 @@ pub struct Manifest {
     app_version: String,
     created_at: i64,
     files: Vec<Entry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    projects: Option<Bundle>,
 }
 pub struct Plan {
     files: Vec<FileRecord>,
+    projects: Option<Bundle>,
     pub info: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BoardSelection {
+    board_id: String,
+    expected_version: u64,
+    node_ids: Vec<String>,
+}
+
+impl BoardSelection {
+    fn load(&self, conn: &rusqlite::Connection) -> Result<crate::boards::Snapshot> {
+        let mut board = crate::boards_store::load(conn, &self.board_id)?;
+        if board.version != self.expected_version {
+            return Err(err("BOARD_CONFLICT", "研究板已变化，请刷新后再导出"));
+        }
+        board.select_cards(&self.node_ids)?;
+        Ok(board)
+    }
 }
 fn sha(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
@@ -210,8 +236,29 @@ fn summary(m: &Manifest, fingerprint: &str) -> Value {
 }
 impl Store {
     pub fn transfer_plan(&self, v: &Value) -> Result<Plan> {
-        let mut ids = string_list(v, "ids");
-        if ids.is_empty() {
+        let board_selection = v.get("boardSelection").map(|value| {
+            serde_json::from_value::<BoardSelection>(value.clone()).map_err(|e| err("INVALID_INPUT", e))
+        }).transpose()?;
+        let branch_ids = match v.get("branchIds") {
+            Some(raw) => serde_json::from_value::<Vec<String>>(raw.clone()).map_err(|e| err("INVALID_INPUT", e))?,
+            None => vec![],
+        };
+        let unique: std::collections::BTreeSet<_> = branch_ids.iter().cloned().collect();
+        if branch_ids.len() != unique.len() || branch_ids.len() > crate::branches::handoff::MAX_SELECTED
+            || (!branch_ids.is_empty() && v["tagId"].as_str().is_some_and(|tag| !tag.is_empty())) {
+            return Err(err("INVALID_INPUT", "请选择不重复的方案分支，原件须按资料标识选择"));
+        }
+        let scoped = !branch_ids.is_empty() || board_selection.is_some();
+        if board_selection.is_some() && (!branch_ids.is_empty() || v["tagId"].as_str().is_some_and(|tag| !tag.is_empty())) {
+            return Err(err("INVALID_INPUT", "研究板交接须单独选择卡片和原件"));
+        }
+        let mut ids = if scoped {
+            match v.get("ids") {
+                Some(raw) => serde_json::from_value::<Vec<String>>(raw.clone()).map_err(|e| err("INVALID_INPUT", e))?,
+                None => vec![],
+            }
+        } else { string_list(v, "ids") };
+        if ids.is_empty() && !scoped {
             let tag = v["tagId"].as_str().unwrap_or("");
             let mut s=self.conn.prepare("SELECT id FROM files WHERE removed_at IS NULL AND (?='' OR EXISTS(SELECT 1 FROM file_tags WHERE file_id=files.id AND tag_id=?)) ORDER BY id LIMIT 10001").map_err(sql_err)?;
             ids = s
@@ -222,7 +269,7 @@ impl Store {
         }
         ids.sort();
         ids.dedup();
-        if ids.is_empty() || ids.len() > MAX_FILES {
+        if (!scoped && ids.is_empty()) || ids.len() > MAX_FILES {
             return Err(err(
                 "TRANSFER_LIMIT",
                 "请选择 1 至 10,000 个文件，可分批交接",
@@ -232,6 +279,8 @@ impl Store {
         let mut missing = vec![];
         let mut bytes = 0u64;
         for fid in ids {
+            let preferences:bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM preference_feedback WHERE decision IS NOT NULL AND (json_extract(target_json,'$.fileId')=? OR json_extract(target_json,'$.body.source.fileId')=?))",params![fid,fid],|r|r.get(0)).map_err(sql_err)?;
+            if preferences { return Err(err("TRANSFER_PREFERENCE_UNSUPPORTED","当前资料包尚不支持个人偏好，请使用完整备份保存反馈")); }
             let f = self.file(&fid)?;
             if f.web_source.is_none() && !safe_name(&f.name) {
                 return Err(err(
@@ -252,9 +301,16 @@ impl Store {
         if bytes > MAX_BYTES {
             return Err(err("TRANSFER_LIMIT", "单个资料包最多 8 GB，请分批交接"));
         }
-        let fingerprint = sha(&serde_json::to_vec(&files).map_err(|e| err("TRANSFER_FAILED", e))?);
-        let info = json!({"fileCount":files.len(),"bytes":bytes,"missing":missing,"fingerprint":fingerprint,"files":files.iter().take(100).map(|f|json!({"name":f.name,"tagCount":f.tags.len(),"favorite":f.favorite,"hasNote":!f.note.is_empty()})).collect::<Vec<_>>()});
-        Ok(Plan { files, info })
+        let tx = self.conn.unchecked_transaction().map_err(sql_err)?;
+        let board = board_selection.as_ref().map(|selection| selection.load(&tx)).transpose()?;
+        let board_originals = board.as_ref().map(|board| Bundle::board_originals(&tx, board)).transpose()?;
+        let projects = Bundle::collect(&tx, &files, &unique, board)?;
+        tx.commit().map_err(sql_err)?;
+        let fingerprint = sha(&serde_json::to_vec(&json!({"files":files,"projects":projects})).map_err(|e|err("TRANSFER_FAILED",e))?);
+        let mut info = json!({"projectCount":0,"projectMemberCount":0,"evidenceRefCount":0,"projectMetadataIncluded":false,"fileCount":files.len(),"bytes":bytes,"missing":missing,"fingerprint":fingerprint,"files":files.iter().take(100).map(|f|json!({"name":f.name,"tagCount":f.tags.len(),"favorite":f.favorite,"hasNote":!f.note.is_empty()})).collect::<Vec<_>>()});
+        if let Some(bundle)=&projects { for (k,v) in bundle.info().as_object().unwrap() {info[k]=v.clone();} }
+        if let Some(originals) = board_originals { info["boardOriginals"] = originals; }
+        Ok(Plan { files, projects, info })
     }
 }
 pub fn export(plan: Plan, path: &Path, expected: &str, control: &Control) -> Result<Value> {
@@ -275,7 +331,7 @@ pub fn export(plan: Plan, path: &Path, expected: &str, control: &Control) -> Res
         .ok_or_else(|| err("TRANSFER_PATH", "请选择保存位置"))?;
     let mut output = tempfile::NamedTempFile::new_in(parent).map_err(|e| err("TRANSFER_IO", e))?;
     let mut manifest = Manifest {
-        format: if plan.files.iter().any(|f|f.web_source.as_ref().is_some_and(|s|s.kind=="web_image")) {7} else if plan.files.iter().any(|f| f.web_source.as_ref().is_some_and(|s| s.reading.is_some())) { 6 } else if plan
+        format: if let Some(bundle) = &plan.projects { bundle.format() } else if plan.files.iter().any(|f|f.web_source.as_ref().is_some_and(|s|s.kind=="web_image")) {7} else if plan.files.iter().any(|f| f.web_source.as_ref().is_some_and(|s| s.reading.is_some())) { 6 } else if plan
             .files
             .iter()
             .any(|f| f.web_source.as_ref().is_some_and(|s| s.kind == "web_image"))
@@ -290,6 +346,7 @@ pub fn export(plan: Plan, path: &Path, expected: &str, control: &Control) -> Res
         app_version: env!("CARGO_PKG_VERSION").into(),
         created_at: now(),
         files: vec![],
+        projects: plan.projects,
     };
     control.progress(
         "打包文件",
@@ -389,7 +446,7 @@ pub fn export(plan: Plan, path: &Path, expected: &str, control: &Control) -> Res
 fn inspect(path: &Path, control: &Control) -> Result<(ZipArchive<File>, Manifest, String)> {
     let mut zip = ZipArchive::new(File::open(path).map_err(|e| err("TRANSFER_IO", e))?)
         .map_err(|e| err("INVALID_PACKAGE", e))?;
-    if zip.len() < 3 || zip.len() > MAX_FILES + 2 {
+    if zip.len() < 2 || zip.len() > MAX_FILES + 2 {
         return Err(err("INVALID_PACKAGE", "资料包文件数异常"));
     }
     let content = {
@@ -426,13 +483,18 @@ fn inspect(path: &Path, control: &Control) -> Result<(ZipArchive<File>, Manifest
     let m: Manifest = serde_json::from_slice(&content).map_err(|e| err("INVALID_PACKAGE", e))?;
     if !valid_time(m.created_at)
         || m.app_version.len() > 100
-        || ![1, 2, 3, 4, 5, 6, 7].contains(&m.format)
+        || !(1..=10).contains(&m.format)
         || uuid::Uuid::parse_str(&m.package_id).is_err()
-        || m.files.is_empty()
+        || (m.format < 9 && m.files.is_empty())
         || m.files.len() > MAX_FILES
         || m.files.len() + 2 != zip.len()
     {
         return Err(err("INVALID_PACKAGE", "不支持的资料包版本或清单"));
+    }
+    if (m.format >= 8) != m.projects.is_some() {return Err(err("INVALID_PACKAGE","项目清单需要资料包格式 8 至 10"));}
+    if let Some(bundle)=&m.projects {bundle.validate(m.files.len(), m.format)?;}
+    if m.format >= 9 && serde_json::to_vec(&m).map_err(|e| err("INVALID_PACKAGE", e))? != content {
+        return Err(err("INVALID_PACKAGE", "选择性交接清单不是规范形式"));
     }
     let mut expected = HashSet::from(["manifest.json".to_string(), "manifest.sha256".to_string()]);
     let mut total = 0u64;
@@ -550,8 +612,9 @@ fn inspect(path: &Path, control: &Control) -> Result<(ZipArchive<File>, Manifest
     let mut actual = HashSet::new();
     for i in 0..zip.len() {
         let f = zip.by_index(i).map_err(|e| err("INVALID_PACKAGE", e))?;
-        if !expected.contains(f.name())
-            || !actual.insert(f.name().to_string())
+        let name = f.name().map_err(|e| err("INVALID_PACKAGE", e))?.into_owned();
+        if !expected.contains(name.as_str())
+            || !actual.insert(name.clone())
             || f.is_dir()
             || f.unix_mode()
                 .map(|m| m & 0o170000 == 0o120000)
@@ -635,6 +698,7 @@ fn alias_conflicts(m: &Manifest, s: &Store) -> Result<Vec<String>> {
 pub fn preview_in_library(path: &Path, control: &Control, s: &Store) -> Result<Value> {
     let (_, m, fingerprint) = inspect(path, control)?;
     let mut value = summary(&m, &fingerprint);
+    if let Some(bundle)=&m.projects {for (k,v) in bundle.info().as_object().unwrap() {value[k]=v.clone();} value["originConflicts"]=json!(bundle.conflicts(s)?);}
     value["aliasConflicts"] = json!(alias_conflicts(&m, s)?);
     value["aliasCount"] = json!(m
         .files
@@ -648,13 +712,16 @@ pub fn preview_in_library(path: &Path, control: &Control, s: &Store) -> Result<V
 }
 pub fn preview(path: &Path, control: &Control) -> Result<Value> {
     let (_, m, fingerprint) = inspect(path, control)?;
-    Ok(summary(&m, &fingerprint))
+    let mut value=summary(&m,&fingerprint);
+    if let Some(bundle)=&m.projects {for (k,v) in bundle.info().as_object().unwrap() {value[k]=v.clone();}}
+    Ok(value)
 }
 /// Owns only copies created by this task. Dropping before commit rolls them back.
 pub struct PreparedImport {
     root: PathBuf,
     folder: PathBuf,
     marker: PathBuf,
+    owns_folder: bool,
     owns_marker: bool,
     manifest: Manifest,
     extracted: Vec<fsops::FileMeta>,
@@ -678,7 +745,7 @@ impl Drop for PreparedImport {
                 cleaned = false;
             }
         }
-        if fs::remove_dir(&self.folder).is_err() {
+        if self.owns_folder && fs::remove_dir(&self.folder).is_err() {
             cleaned = false;
         }
         if cleaned && self.owns_marker {
@@ -689,7 +756,7 @@ impl Drop for PreparedImport {
 impl PreparedImport {
     fn finish(mut self, mut value: Value) -> Value {
         self.committed = true;
-        if fs::remove_file(&self.marker).is_err() {
+        if self.owns_marker && fs::remove_file(&self.marker).is_err() {
             value["notice"] = json!("导入已完成；下次启动将核对并清理恢复记录");
         }
         value
@@ -709,12 +776,6 @@ fn prepare_import(
         return Err(err("TRANSFER_CHANGED", "资料包已变化，请重新预览"));
     }
     preflight(&m.package_id)?;
-    let parent = fs::canonicalize(destination).map_err(|e| err("TRANSFER_PATH", e))?;
-    if !parent.is_dir()
-        || parent.starts_with(fs::canonicalize(root).map_err(|e| err("TRANSFER_PATH", e))?)
-    {
-        return Err(err("TRANSFER_PATH", "请选择应用资料库之外的文件夹"));
-    }
     let marker = root.join("transfer-state.json");
     if marker.exists() {
         return Err(err(
@@ -722,17 +783,23 @@ fn prepare_import(
             "存在未处理的资料包中断记录，请重启后查看恢复提示",
         ));
     }
-    let folder = parent.join(format!("拾签资料-{}", m.package_id));
-    fs::create_dir(&folder).map_err(|e| {
-        err(
-            "TRANSFER_PATH",
-            format!("{e}；请另选目录，已有文件夹不会覆盖"),
-        )
-    })?;
+    let owns_folder = !m.files.is_empty();
+    let folder = if owns_folder {
+        let parent = fs::canonicalize(destination).map_err(|e| err("TRANSFER_PATH", e))?;
+        if !parent.is_dir() || parent.starts_with(fs::canonicalize(root).map_err(|e| err("TRANSFER_PATH", e))?) {
+            return Err(err("TRANSFER_PATH", "请选择应用资料库之外的文件夹"));
+        }
+        let folder = parent.join(format!("拾签资料-{}", m.package_id));
+        fs::create_dir(&folder).map_err(|e| {
+            err("TRANSFER_PATH", format!("{e}；请另选目录，已有文件夹不会覆盖"))
+        })?;
+        folder
+    } else { root.to_path_buf() };
     let mut prepared = PreparedImport {
         root: root.into(),
         folder,
         marker,
+        owns_folder,
         owns_marker: false,
         manifest: m,
         extracted: vec![],
@@ -740,6 +807,7 @@ fn prepare_import(
         directories: vec![],
         committed: false,
     };
+    if !owns_folder { return Ok(prepared); }
     let receipt = format!("packageReceipt:{}", prepared.manifest.package_id);
     let mut journal = tempfile::NamedTempFile::new_in(root).map_err(|e| err("TRANSFER_IO", e))?;
     journal.write_all(json!({"packageId":prepared.manifest.package_id,"path":prepared.folder.to_string_lossy(),"receipt":receipt}).to_string().as_bytes()).map_err(|e| err("TRANSFER_IO", e))?;
@@ -907,20 +975,22 @@ impl Store {
         let m = &prepared.manifest;
         let folder = &prepared.folder;
         let extracted = &prepared.extracted;
-        if !alias_conflicts(m, self)?.is_empty() {
-            return Err(err(
-                "TAG_NAME_CONFLICT",
-                "资料包别名与当前标签冲突，请先整理标签再导入",
-            ));
-        }
         let receipt = format!("packageReceipt:{}", m.package_id);
-        self.check_package_receipt(&m.package_id)?;
         control.check()?;
         control.progress("保存标注", 0, m.files.len());
         self.conn
             .execute_batch("SAVEPOINT package_import")
             .map_err(sql_err)?;
         let commit = (|| -> Result<Value> {
+            self.check_package_receipt(&m.package_id)?;
+            if !alias_conflicts(m, self)?.is_empty() {
+                return Err(err("TAG_NAME_CONFLICT", "资料包别名与当前标签冲突，请先整理标签再导入"));
+            }
+            if let Some(bundle) = &m.projects {
+                if !bundle.conflicts(self)?.is_empty() {
+                    return Err(err("TRANSFER_ORIGIN_CONFLICT", "当前库已有同源资料、项目或方案，请在独立资料库接收"));
+                }
+            }
             let mut file_ids = vec![];
             let saved: Option<String> = self
                 .conn
@@ -995,6 +1065,7 @@ impl Store {
                     ],
                 )
                 .map_err(sql_err)?;
+            if let Some(bundle)=&m.projects {bundle.import(self,&file_ids)?;}
             self.validate()?;
             control.check()?;
             Ok(

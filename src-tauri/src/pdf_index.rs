@@ -16,6 +16,43 @@ pub const SOURCE_LIMIT: u64 = 32 * 1024 * 1024;
 pub const PAGE_LIMIT: usize = 500;
 const PAGE_TEXT_LIMIT: usize = 256 * 1024;
 
+/// Validate the selected page against the current source, independently of the renderer.
+pub fn ocr_page(f: &FileRecord, page: u32) -> Result<String> {
+    if f.bytes > SOURCE_LIMIT as i64 {
+        return Err(err("OCR_LIMIT", "PDF 页 OCR 源文件上限 32 MiB"));
+    }
+    let mut bytes = Vec::new();
+    File::open(&f.path)
+        .map_err(|e| err("OCR_SOURCE", e))?
+        .take(SOURCE_LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| err("OCR_SOURCE", e))?;
+    if bytes.len() as u64 > SOURCE_LIMIT {
+        return Err(err("OCR_LIMIT", "PDF 页 OCR 源文件上限 32 MiB"));
+    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<String> {
+        let doc = pdf_extract::Document::load_mem(&bytes).map_err(|e| err("PDF_INVALID", e))?;
+        if doc.is_encrypted() || doc.encryption_state.is_some() {
+            return Err(err("PDF_ENCRYPTED", "加密 PDF 仅供本次阅读，不缓存 OCR"));
+        }
+        if !doc.get_pages().contains_key(&page) {
+            return Err(err("OCR_SOURCE", "PDF 页码不存在"));
+        }
+        let mut text = PageText {
+            value: vec![],
+            limit: PAGE_TEXT_LIMIT,
+            full: false,
+        };
+        // Fonts unsupported by the native extractor may still render correctly in PDF.js.
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut writer = pdf_extract::PlainTextOutput::new(&mut text as &mut dyn Write);
+            let _ = pdf_extract::output_doc_page(&doc, &mut writer, page);
+        }));
+        Ok(String::from_utf8_lossy(&text.value).into_owned())
+    }))
+    .unwrap_or_else(|_| Err(err("PDF_INVALID", "PDF 结构无法解析，请修复源文件后重试")))
+}
+
 struct PageText {
     value: Vec<u8>,
     limit: usize,
@@ -157,7 +194,7 @@ fn extract(f: &FileRecord, current: &mut impl FnMut() -> Result<bool>) -> Result
         return Err(err(
             "PDF_NO_TEXT",
             format!(
-                "已检查 {processed}/{} 页，未提取到文字；可能为扫描件或字体无法解码，暂不支持 OCR",
+                "已检查 {processed}/{} 页，未提取到文字；可能为扫描件或字体无法解码，可在阅读器识别选定页",
                 pages.len()
             ),
         ));

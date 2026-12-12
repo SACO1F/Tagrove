@@ -1,4 +1,4 @@
-.ai-review-modal .ai-review {
+.ai-review-page .ai-review {
   --review-secondary: color-mix(in srgb, var(--ink) 76%, var(--panel));
   flex: 1;
   min-height: 0;
@@ -6,8 +6,29 @@
   display: flex;
   flex-direction: column;
 }
-.ai-review-modal {
-  height: min(740px, 90dvh);
+.ai-review-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ai-review-heading {
+  padding: 20px clamp(16px, 3vw, 36px) 14px;
+}
+
+.ai-review-heading h1 {
+  font-size: calc(23px * var(--ui-font-scale, 1));
+}
+
+.ai-review-heading h1:focus {
+  outline: none;
+}
+
+.ai-review-page .ai-review {
+  padding: 0 clamp(16px, 3vw, 36px) 16px;
 }
 .review-panel {
   display: flex;
@@ -21,7 +42,6 @@
   overflow: auto;
   scrollbar-gutter: stable;
   padding-right: 4px;
-  animation: review-panel-in 200ms ease-in-out;
 }
 .review-tabs.reader-segment {
   flex-shrink: 0;

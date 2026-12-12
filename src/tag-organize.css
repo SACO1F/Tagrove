@@ -31,41 +31,42 @@
 .merge-summary span {
   color: var(--muted);
 }
-.collections-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
+.saved-filters {
+  display: grid;
   gap: 8px;
   min-width: 0;
-  height: 39px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.collections-bar,
+.collection-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.collections-bar {
+  justify-content: space-between;
+}
+.collections-bar h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.collection-actions > button {
+  white-space: nowrap;
 }
 .collection-items {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  flex: 1 1 0;
-  min-width: 0;
-  height: 39px;
-  box-sizing: content-box;
-  padding: 0 0 6px;
-  margin-bottom: -6px;
-  overflow-x: auto;
-  scrollbar-width: auto;
-}
-.collection-items::-webkit-scrollbar {
-  height: 6px;
-}
-.collection-items::-webkit-scrollbar-thumb {
-  background: var(--line);
-  border-radius: 3px;
-}
-.collections-bar:empty {
-  display: none;
 }
 .collection-chip {
   display: inline-flex;
   align-items: center;
-  border-radius: 12px;
+  max-width: 100%;
+  border-radius: 8px;
   background: var(--accent-soft);
 }
 .collection-chip button {
@@ -76,17 +77,26 @@
   gap: 6px;
   color: var(--ink);
   padding: 8px 10px;
-  border-radius: 12px;
+  border-radius: 8px;
+  min-width: 0;
+}
+.collection-chip button > svg {
+  flex: none;
+}
+.collection-chip button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .collection-chip button:hover {
   background: var(--hover);
 }
 .collection-chip button:last-child {
+  flex: none;
   padding-left: 4px;
 }
 .collection-error {
   margin: 0;
-  padding: 0 30px 12px;
   color: var(--danger);
 }
 .floating-search {
@@ -158,28 +168,6 @@
   }
 }
 
-.toolbar-collections {
-  flex: 1 1 0;
-  min-width: 0;
-  position: relative;
-}
-.toolbar-collections .collection-chip,
-.toolbar-collections .collections-bar > button,
-.toolbar-collections .collection-items > button {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.toolbar-collections .collection-error {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 5;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-}
 .app-shell .toolbar,
 .workspace-file-column[data-size="narrow"] .toolbar {
   flex-wrap: nowrap;
@@ -213,8 +201,7 @@
   overflow-wrap: anywhere;
 }
 
-.toolbar .filter-button,
-.toolbar .collections-bar > .button {
+.toolbar .filter-button {
   height: 39px;
   box-sizing: border-box;
   display: inline-flex;

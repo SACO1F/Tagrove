@@ -4,7 +4,7 @@ use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use std::io::Cursor;
 
 fn optional(z: &mut zip::ZipArchive<File>, path: &str, budget: &mut usize) -> Result<Node> {
-    if z.file_names().any(|n| n == path) {
+    if has_entry(z, path)? {
         entry(z, path, budget)
     } else {
         Ok(Node::default())

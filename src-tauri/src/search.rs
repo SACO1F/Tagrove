@@ -7,6 +7,7 @@ use std::{fs::File, io::Read, path::Path};
 pub const READ_LIMIT: usize = 2 * 1024 * 1024;
 const TEXT_BUDGET: i64 = 64 * 1024 * 1024;
 pub const PARSER: i64 = 3;
+pub(crate) const INDEXED_EXTENSIONS: &str = "'txt','md','markdown','docx','xlsx','csv','tsv','pdf','sqweb'";
 
 // The writer owns its connections. WAL readers and hand annotation APIs never
 // wait on the application's Store mutex while a large FTS record is inserted.
@@ -28,12 +29,16 @@ pub fn writer(root: &Path) -> Result<Store> {
     .map_err(sql_err)?;
     conn.execute_batch("PRAGMA search.secure_delete=ON")
         .map_err(sql_err)?;
-    Ok(Store {
+    let store=Store {
         conn,
         root: root.into(),
         undo: vec![],
         recovery_notice: String::new(),
-    })
+        embedding_cache: Default::default(),
+        viewing:Default::default(),
+    };
+    crate::ocr::attach(&store)?;
+    Ok(store)
 }
 
 pub fn attach(store: &Store) -> Result<()> {
@@ -91,6 +96,16 @@ fn attach_once(store: &Store) -> Result<()> {
                 .map_err(sql_err)?;
         }
     }
+    crate::content_chunks::attach(store)?;
+    let has_generation: bool = store.conn.query_row("SELECT count(*)>0 FROM pragma_table_info('docs','search') WHERE name='chunk_generation'", [], |r|r.get(0)).map_err(sql_err)?;
+    if !has_generation {
+        store
+            .conn
+            .execute_batch(
+                "ALTER TABLE search.docs ADD COLUMN chunk_generation INTEGER NOT NULL DEFAULT 0",
+            )
+            .map_err(sql_err)?;
+    }
     Ok(())
 }
 
@@ -106,6 +121,23 @@ pub struct Text {
     pub(crate) truncated: bool,
     pub(crate) locations: Vec<Value>,
     pub(crate) coverage: String,
+}
+
+/// Inspect outside the Store mutex so offline disks cannot block UI commands.
+/// Coalesce rapid saves before the local text index reads the new revision.
+pub fn changed_original(file: &FileRecord) -> bool {
+    match fsops::inspect(Path::new(&file.path)) {
+        Ok(meta) => {
+            let changed = meta.revision != file.revision
+                || meta.identity != file.identity || file.status != "available";
+            let writing = std::fs::metadata(&file.path).ok()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age < std::time::Duration::from_millis(750));
+            changed && !writing
+        }
+        Err(_) => file.status == "available",
+    }
 }
 
 impl Store {
@@ -138,9 +170,12 @@ impl Store {
                     [],
                 )
                 .map_err(sql_err)?;
-            if matches!(action, "clear" | "rebuild") {
+            if action == "rebuild" {
+                self.conn.execute_batch("UPDATE search.docs SET state='queued' WHERE state='failed'; UPDATE search.chunk_control SET building=building+1,error=''; DELETE FROM search.chunk_fts WHERE rowid IN (SELECT rowid FROM search.chunks WHERE generation<>(SELECT active FROM search.chunk_control)); DELETE FROM search.chunks WHERE generation<>(SELECT active FROM search.chunk_control);").map_err(sql_err)?;
+            }
+            if action == "clear" {
                 self.conn
-                    .execute_batch("DROP TABLE search.body_fts; CREATE VIRTUAL TABLE search.body_fts USING fts5(body_key, tokenize='trigram'); DELETE FROM search.docs;")
+                    .execute_batch("DROP TABLE search.body_fts; CREATE VIRTUAL TABLE search.body_fts USING fts5(body_key, tokenize='trigram'); DELETE FROM search.docs; DELETE FROM search.chunk_fts; DELETE FROM search.chunks; UPDATE search.chunk_control SET active=0,building=building+1,error='';")
                     .map_err(sql_err)?;
             }
             Ok(json_ok())
@@ -150,7 +185,7 @@ impl Store {
                 self.conn
                     .execute_batch("RELEASE search_control")
                     .map_err(sql_err)?;
-                if matches!(action, "clear" | "rebuild") {
+                if action == "clear" {
                     self.conn
                         .execute_batch("PRAGMA search.wal_checkpoint(TRUNCATE); VACUUM search;")
                         .map_err(sql_err)?;
@@ -174,9 +209,9 @@ impl Store {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .map_err(sql_err)?;
-        let eligible: i64 = self.conn.query_row("SELECT count(*) FROM files WHERE removed_at IS NULL AND status='available' AND extension IN ('txt','md','markdown','docx','xlsx','csv','tsv','pdf','sqweb')",[],|r|r.get(0)).map_err(sql_err)?;
+        let eligible: i64 = self.conn.query_row("SELECT count(*) FROM files WHERE removed_at IS NULL AND status='available' AND (extension IN ('txt','md','markdown','docx','xlsx','csv','tsv','pdf','sqweb') OR (kind='image' AND EXISTS(SELECT 1 FROM ocrcache.jobs j WHERE j.file_id=files.id AND j.state='succeeded' AND j.revision=files.revision AND j.identity=files.identity)))",[],|r|r.get(0)).map_err(sql_err)?;
         let mut counts = serde_json::Map::new();
-        let mut st = self.conn.prepare("SELECT d.state,count(*) FROM search.docs d JOIN files f ON f.id=d.id WHERE f.removed_at IS NULL AND f.status='available' AND d.revision=f.revision AND d.identity=f.identity AND d.path=f.path AND d.parser=3 GROUP BY d.state").map_err(sql_err)?;
+        let mut st = self.conn.prepare(&format!("SELECT d.state,count(*) FROM search.docs d JOIN files f ON f.id=d.id WHERE f.removed_at IS NULL AND f.status='available' AND d.revision=f.revision AND d.identity=f.identity AND d.path=f.path AND d.parser=3 AND {} GROUP BY d.state",crate::ocr::VALID_DOC_SQL)).map_err(sql_err)?;
         for row in st
             .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
             .map_err(sql_err)?
@@ -202,7 +237,7 @@ impl Store {
             .collect::<std::result::Result<Vec<_>, _>>()
             .map_err(sql_err)?;
         Ok(
-            json!({"enabled":enabled,"state":state,"eligible":eligible,"counts":counts,"truncated":truncated,"bytes":bytes,"readLimit":READ_LIMIT,"textBudget":TEXT_BUDGET,"errors":errors}),
+            json!({"enabled":enabled,"state":state,"eligible":eligible,"counts":counts,"truncated":truncated,"bytes":bytes,"readLimit":READ_LIMIT,"textBudget":TEXT_BUDGET,"errors":errors,"chunks":self.chunk_status()?}),
         )
     }
     // One bounded page per tick, only records already in the library.
@@ -218,13 +253,14 @@ impl Store {
         if !enabled || state != "active" {
             return Ok(None);
         }
-        let fid: Option<String>=self.conn.query_row("SELECT f.id FROM files f LEFT JOIN search.docs d ON f.id=d.id WHERE f.removed_at IS NULL AND f.status='available' AND f.extension IN ('txt','md','markdown','docx','xlsx','csv','tsv','pdf','sqweb') AND (d.id IS NULL OR d.revision<>f.revision OR d.identity<>f.identity OR d.path<>f.path OR d.parser<>? OR d.state='queued') ORDER BY f.id LIMIT 1",[PARSER],|r|r.get(0)).optional().map_err(sql_err)?;
+        let fid: Option<String>=self.conn.query_row(&format!("SELECT f.id FROM files f LEFT JOIN search.docs d ON f.id=d.id WHERE f.removed_at IS NULL AND f.status='available' AND f.extension IN ({INDEXED_EXTENSIONS}) AND (d.id IS NULL OR d.revision<>f.revision OR d.identity<>f.identity OR d.path<>f.path OR d.parser<>? OR d.state='queued' OR (d.state='done' AND abs(d.chunk_generation)<>(SELECT building FROM search.chunk_control))) ORDER BY f.id LIMIT 1"),[PARSER],|r|r.get(0)).optional().map_err(sql_err)?;
         let Some(fid) = fid else {
             self.conn.execute_batch("DELETE FROM search.body_fts WHERE rowid IN (SELECT d.rowid FROM search.docs d WHERE NOT EXISTS(SELECT 1 FROM files f WHERE f.id=d.id AND f.removed_at IS NULL)); DELETE FROM search.docs WHERE NOT EXISTS(SELECT 1 FROM files f WHERE f.id=docs.id AND f.removed_at IS NULL);").map_err(sql_err)?;
+            self.chunk_finish()?;
             return Ok(None);
         };
         let file = self.file_metadata(&fid)?;
-        self.conn.execute("INSERT INTO search.docs(id,path,revision,identity,parser,state) VALUES(?,?,?,?,?,'running') ON CONFLICT(id) DO UPDATE SET path=excluded.path,revision=excluded.revision,identity=excluded.identity,parser=excluded.parser,state='running',error=''",params![file.id,file.path,file.revision,file.identity,PARSER]).map_err(sql_err)?;
+        self.conn.execute("INSERT INTO search.docs(id,path,revision,identity,parser,state) VALUES(?,?,?,?,?,'running') ON CONFLICT(id) DO UPDATE SET path=excluded.path,revision=excluded.revision,identity=excluded.identity,parser=excluded.parser,state=CASE WHEN docs.state='done' AND docs.revision=excluded.revision AND docs.identity=excluded.identity AND docs.path=excluded.path THEN 'done' ELSE 'running' END,error=''",params![file.id,file.path,file.revision,file.identity,PARSER]).map_err(sql_err)?;
         Ok(Some(Work { file, generation }))
     }
     pub fn search_commit(&self, work: &Work, text: Result<Text>) -> Result<bool> {
@@ -316,9 +352,39 @@ impl Store {
                             params![rowid, normalized],
                         )
                         .map_err(sql_err)?;
+                    let document = self.anchor_document(&f)?;
+                    self.conn
+                        .execute_batch("SAVEPOINT chunk_commit")
+                        .map_err(sql_err)?;
+                    if let Err(error) = self.chunk_commit(&f, &document) {
+                        self.conn
+                            .execute_batch("ROLLBACK TO chunk_commit")
+                            .map_err(sql_err)?;
+                        // Keep current full-text search and the old chunk generation.
+                        self.conn
+                            .execute(
+                                "UPDATE search.docs SET chunk_generation=-? WHERE id=?",
+                                params![self.chunk_generation()?, f.id],
+                            )
+                            .map_err(sql_err)?;
+                        self.conn
+                            .execute(
+                                "UPDATE search.chunk_control SET error=? WHERE id=1",
+                                [error],
+                            )
+                            .map_err(sql_err)?;
+                    }
+                    self.conn
+                        .execute_batch("RELEASE chunk_commit")
+                        .map_err(sql_err)?;
                 }
                 Err(e) => {
-                    self.conn.execute("UPDATE search.docs SET body='',body_key='',text_bytes=0,locations='[]',coverage='',state='failed',error=?,updated_at=? WHERE id=?",params![e,now(),f.id]).map_err(sql_err)?;
+                    self.conn.execute("UPDATE search.docs SET body='',body_key='',text_bytes=0,locations='[]',coverage='',state='failed',error=?,updated_at=? WHERE id=? AND state<>'done'",params![e,now(),f.id]).map_err(sql_err)?;
+                    self.conn.execute("UPDATE search.docs SET chunk_generation=-?,error=? WHERE id=? AND state='done'",params![self.chunk_generation()?,e,f.id]).map_err(sql_err)?;
+                    self.conn
+                        .execute("UPDATE search.chunk_control SET error=? WHERE id=1", [e])
+                        .map_err(sql_err)?;
+                    self.conn.execute("INSERT INTO search.body_fts(rowid,body_key) SELECT rowid,body_key FROM search.docs WHERE id=? AND state='done'",[&f.id]).map_err(sql_err)?;
                 }
             }
             Ok(true)
@@ -339,79 +405,69 @@ impl Store {
         }
     }
     pub fn search_snippet(&self, f: &FileRecord, terms: &[String]) -> Result<Option<Value>> {
+        if f.kind=="image" {return crate::ocr::snippet(self,f,terms)}
+        if f.kind=="pdf" {if let Some(hit)=crate::ocr::pdf::snippet(self,f,terms)? {return Ok(Some(hit));}}
+        use crate::anchors::{self, Range};
         if terms.is_empty() {
             return Ok(None);
         }
-        let term = terms.first().map(String::as_str).unwrap_or("");
-        let found: Option<(String,String,String,bool,i64,i64,i64)> = self.conn.query_row(
-            "SELECT locations,coverage,encoding,truncated,updated_at,length(body),instr(body_key,?) FROM search.docs WHERE id=? AND revision=? AND identity=? AND path=? AND parser=? AND state='done'",
-            params![term,f.id,f.revision,f.identity,f.path,PARSER], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?,r.get(6)?))).optional().map_err(sql_err)?;
-        let Some((locations, coverage, encoding, truncated, indexed, length, mut hit)) = found
-        else {
+        let metadata: Option<(String,String,bool,i64)> = self.conn.query_row(
+            "SELECT coverage,encoding,truncated,updated_at FROM search.docs WHERE id=? AND revision=? AND identity=? AND path=? AND parser=? AND state='done'",
+            params![f.id,f.revision,f.identity,f.path,PARSER],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional().map_err(sql_err)?;
+        let Some((coverage, encoding, truncated, indexed)) = metadata else {
             return Ok(None);
         };
-        let locations: Vec<Value> =
-            serde_json::from_str(&locations).map_err(|e| err("INDEX_INVALID", e))?;
+        let document = self.anchor_document(f)?;
+        let hits: Vec<Range> = terms
+            .iter()
+            .filter_map(|term| {
+                document.normalized.find(term).map(|byte| {
+                    let start = document.normalized[..byte].chars().count();
+                    Range {
+                        start,
+                        end: start + term.chars().count(),
+                    }
+                })
+            })
+            .collect();
+        if hits.is_empty() {
+            return Ok(None);
+        }
+        let mapped = anchors::normalized_ranges(&document.body, &document.normalized, &hits)?;
         let mut best: Option<(usize, Value)> = None;
-        for (term_index, candidate) in terms.iter().enumerate() {
-            if term_index > 0 {
-                hit = self
-                    .conn
-                    .query_row(
-                        "SELECT instr(body_key,?) FROM search.docs WHERE id=?",
-                        params![candidate, f.id],
-                        |r| r.get(0),
-                    )
-                    .map_err(sql_err)?;
-            }
-            if hit <= 0 {
-                continue;
-            }
-            let location = locations.iter().find(|l| {
-                let start = l["keyStart"].as_i64().unwrap_or(1);
-                hit >= start && hit < start + l["keyLength"].as_i64().unwrap_or(0)
-            });
-            let low = location.and_then(|l| l["start"].as_i64()).unwrap_or(1);
-            let high = location
-                .and_then(|l| l["length"].as_i64())
-                .map(|n| low + n)
-                .unwrap_or(length + 1);
-            let adjusted = location
-                .map(|l| low + (hit - l["keyStart"].as_i64().unwrap_or(low)).max(0))
-                .unwrap_or(hit);
-            let start = (adjusted - 35).max(low).min(high.max(low));
-            let count = 150.min((high - start).max(0));
-            let snippet: String = self
-                .conn
-                .query_row(
-                    "SELECT substr(body,?,?) FROM search.docs WHERE id=?",
-                    params![start, count, f.id],
-                    |r| r.get(0),
-                )
-                .map_err(sql_err)?;
-            let normalized = key(&snippet);
+        for (normalized_range, range) in hits.into_iter().zip(mapped) {
+            let (unit, _, location) = document.unit(range)?;
+            let start = range.start.saturating_sub(35).max(unit.start);
+            let end = (start + 150).min(unit.end);
+            let snippet = anchors::slice(&document.body, Range { start, end })?;
+            let normalized = key(snippet);
             let matched: Vec<_> = terms
                 .iter()
-                .filter(|t| normalized.contains(t.as_str()))
+                .filter(|term| normalized.contains(term.as_str()))
                 .collect();
             let score = matched.len();
             if best.as_ref().is_some_and(|(old, _)| *old >= score) {
                 continue;
             }
+            let anchor = document.anchor(range, Some(normalized_range))?;
             let source = location.and_then(|l| l["label"].as_str()).unwrap_or("正文");
             best = Some((
                 score,
-                json!({"snippet":format!("{}{}{}",if start>low{"…"}else{""},snippet,if high>start+count{"…"}else{""}),"source":source,"location":location,"coverage":coverage,"encoding":encoding,"truncated":truncated,"indexedAt":indexed,"characterOffset":start-1,"matchedTerms":matched,"queryTerms":terms.len()}),
+                json!({"snippet":format!("{}{}{}",if start>unit.start{"…"}else{""},snippet,if end<unit.end{"…"}else{""}),"source":source,"location":location,"anchor":anchor,"snippetRange":Range{start,end},"coverage":coverage,"encoding":encoding,"truncated":truncated,"indexedAt":indexed,"characterOffset":start,"matchedTerms":matched,"queryTerms":terms.len()}),
             ));
             if score == terms.len() {
                 break;
             }
         }
-        Ok(best.map(|(_, value)| value))
+        let evidence = self.chunk_evidence(f, terms)?;
+        Ok(best.map(|(_, mut value)| {
+            value["chunks"] = json!(evidence);
+            value
+        }))
     }
 
     pub fn search_probe(&self, after: &str) -> Result<Vec<FileRecord>> {
-        let mut st=self.conn.prepare("SELECT id FROM files WHERE removed_at IS NULL AND extension IN ('txt','md','markdown','docx','xlsx','csv','tsv','pdf','sqweb') AND id>? ORDER BY id LIMIT 16").map_err(sql_err)?;
+        let mut st=self.conn.prepare("SELECT id FROM files WHERE removed_at IS NULL AND (extension IN ('txt','md','markdown','docx','xlsx','csv','tsv','pdf','sqweb') OR (kind='image' AND EXISTS(SELECT 1 FROM ocrcache.jobs WHERE file_id=files.id))) AND id>? ORDER BY id LIMIT 128").map_err(sql_err)?;
         let ids = st
             .query_map([after], |r| r.get::<_, String>(0))
             .map_err(sql_err)?
@@ -563,6 +619,9 @@ mod tests {
                 .unwrap();
             self.store.file(&fid).unwrap()
         }
+        fn refresh_changed(&mut self, file: &FileRecord) -> bool {
+            changed_original(file) && self.store.refresh_metadata(&file.id).unwrap()
+        }
         fn drain(&self) {
             while let Some(w) = self.store.search_next().unwrap() {
                 assert!(self.store.search_commit(&w, read(&w)).unwrap());
@@ -579,6 +638,36 @@ mod tests {
                 .unwrap()
         }
     }
+    #[test]
+    fn automatic_probe_coalesces_saves_and_reindexes_without_manual_refresh() {
+        let mut f = Fixture::new();
+        let file = f.add("auto.txt", b"old searchable content");
+        f.drain();
+        std::fs::write(&file.path, b"new searchable content from external editor").unwrap();
+        assert!(!f.refresh_changed(&file));
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        let page = f.store.search_probe("").unwrap();
+        assert!(page.iter().any(|v| v.id == file.id));
+        assert!(f.refresh_changed(&file));
+        f.drain();
+        assert_eq!(f.query("external")["total"], 1);
+        assert_eq!(f.query("old")["total"], 0);
+        let current = f.store.file_metadata(&file.id).unwrap();
+        assert!(!f.refresh_changed(&current));
+        f.store.search_control("pause").unwrap();
+        std::fs::write(&file.path, b"paused changed content").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        f.refresh_changed(&current);
+        assert!(f.store.search_next().unwrap().is_none());
+        f.store.search_control("resume").unwrap();
+        f.drain();
+        assert_eq!(f.query("paused")["total"], 1);
+        let current = f.store.file_metadata(&file.id).unwrap();
+        std::fs::remove_file(&file.path).unwrap();
+        assert!(f.refresh_changed(&current));
+        assert_eq!(f.query("paused")["total"], 0);
+    }
+
     #[test]
     fn query_baseline_32_exact_names_and_bound_evidence() {
         let mut f = Fixture::new();
@@ -1237,6 +1326,184 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("蜂鸟"));
+    }
+    #[test]
+    fn chunks_cover_unsampled_text_and_atomic_rebuild() {
+        let mut f = Fixture::new();
+        let body = format!(
+            "{}HiddenQuarterNeedle{}",
+            "甲".repeat(4200),
+            "乙".repeat(15000)
+        );
+        let file = f.add("long.txt", body.as_bytes());
+        f.drain();
+        let status = f.store.chunk_status().unwrap();
+        assert_eq!(status["activeGeneration"], 1);
+        assert!(status["activeChunks"].as_i64().unwrap() > 20);
+        // Prove the independent chunk FTS can retrieve without legacy FTS.
+        f.store
+            .conn
+            .execute("DELETE FROM search.body_fts", [])
+            .unwrap();
+        assert_eq!(f.query("HiddenQuarterNeedle")["total"], 1);
+        let evidence = f.query("HiddenQuarterNeedle")["files"][0]["contentMatch"]["chunks"].clone();
+        assert!(!evidence.as_array().unwrap().is_empty());
+        let doc = f.store.anchor_document(&file).unwrap();
+        for hit in evidence.as_array().unwrap() {
+            doc.validate(&serde_json::from_value(hit["anchor"].clone()).unwrap())
+                .unwrap();
+            assert!(hit["body"]
+                .as_str()
+                .unwrap()
+                .contains("HiddenQuarterNeedle"));
+        }
+        f.store.search_control("rebuild").unwrap();
+        let work = f.store.search_next().unwrap().unwrap();
+        assert_eq!(f.query("HiddenQuarterNeedle")["total"], 1);
+        f.store.search_control("pause").unwrap();
+        assert!(!f.store.search_commit(&work, read(&work)).unwrap());
+        assert_eq!(f.store.chunk_status().unwrap()["activeGeneration"], 1);
+        f.store.search_control("resume").unwrap();
+        f.drain();
+        assert_eq!(f.store.chunk_status().unwrap()["activeGeneration"], 2);
+        let old: i64 = f
+            .store
+            .conn
+            .query_row(
+                "SELECT count(*) FROM search.chunks WHERE generation=1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(old, 0);
+        assert_eq!(f.query("HiddenQuarterNeedle")["total"], 1);
+    }
+    #[test]
+    fn chunks_switch_only_after_all_targets_and_keep_seam_fallback() {
+        let mut f=Fixture::new();
+        let needle=format!("{}{}", "q".repeat(100),"z".repeat(100));
+        f.add("seam.txt",format!("{}{}{}","a".repeat(650),needle,"b".repeat(1800)).as_bytes());
+        f.add("second.txt",b"independent second target");f.drain();
+        assert_eq!(f.query(&needle)["total"],1);
+        let direct:i64=f.store.conn.query_row("SELECT count(*) FROM search.chunk_fts WHERE chunk_fts MATCH ?",[fts_phrase(&needle)],|r|r.get(0)).unwrap();
+        assert_eq!(direct,0,"a 200-character literal spanning the overlap needs compatibility fallback");
+        f.store.search_control("rebuild").unwrap();
+        let work=f.store.search_next().unwrap().unwrap();
+        assert!(f.store.search_commit(&work,read(&work)).unwrap());
+        assert_eq!(f.store.chunk_status().unwrap()["activeGeneration"],1);
+        let root=f.store.root.clone();drop(f.store);f.store=Store::open(&root).unwrap();
+        assert_eq!(f.query(&needle)["total"],1);
+        f.drain();
+        assert_eq!(f.store.chunk_status().unwrap()["activeGeneration"],2);
+        assert_eq!(f.query("independent")["total"],1);
+    }
+    #[test]
+    fn chunks_backfill_legacy_cache_without_losing_paused_search() {
+        let mut f=Fixture::new();
+        f.add("legacy.txt",b"legacy compatible body");f.drain();
+        f.store.search_control("pause").unwrap();
+        f.store.conn.execute_batch("DROP TABLE search.chunk_fts; DROP TABLE search.chunks; DROP TABLE search.chunk_control; ALTER TABLE search.docs DROP COLUMN chunk_generation;").unwrap();
+        let root=f.store.root.clone();drop(f.store);f.store=Store::open(&root).unwrap();
+        assert_eq!(f.query("compatible")["total"],1);
+        assert!(f.store.search_next().unwrap().is_none());
+        assert_eq!(f.store.chunk_status().unwrap()["activeGeneration"],0);
+        f.store.search_control("resume").unwrap();f.drain();
+        assert_eq!(f.store.chunk_status().unwrap()["activeGeneration"],1);
+        assert_eq!(f.query("compatible")["total"],1);
+        f.store.search_control("clear").unwrap();
+        assert_eq!(f.store.chunk_status().unwrap()["activeChunks"],0);
+        assert_eq!(f.store.chunk_status().unwrap()["textBytes"],0);
+    }
+    #[test]
+    fn chunks_budget_failure_retains_generation_and_restart_resumes() {
+        let mut f = Fixture::new();
+        f.add("keep.txt", b"keepchunkbody");
+        f.drain();
+        f.store
+            .conn
+            .execute(
+                "UPDATE search.chunks SET bytes=?",
+                [crate::content_chunks::BUDGET],
+            )
+            .unwrap();
+        f.store.search_control("rebuild").unwrap();
+        f.drain();
+        let status = f.store.chunk_status().unwrap();
+        assert_eq!(status["activeGeneration"], 1);
+        assert!(status["error"]
+            .as_str()
+            .unwrap()
+            .contains("CHUNK_INDEX_FULL"));
+        assert_eq!(f.query("keepchunkbody")["total"], 1);
+        let root = f.store.root.clone();
+        drop(f.store);
+        f.store = Store::open(&root).unwrap();
+        assert_eq!(f.store.chunk_status().unwrap()["activeGeneration"], 1);
+        f.store
+            .conn
+            .execute("UPDATE search.chunks SET bytes=10", [])
+            .unwrap();
+        f.store.search_control("rebuild").unwrap();
+        f.drain();
+        assert_eq!(f.store.chunk_status().unwrap()["activeGeneration"], 3);
+        assert_eq!(f.query("keepchunkbody")["total"], 1);
+    }
+    #[test]
+    fn chunks_do_not_cross_pages_cells_and_preserve_file_and_queries() {
+        let mut f = Fixture::new();
+        f.add(
+            "pages.pdf",
+            &crate::pdf_index::fixture(&["firstpage uniquealpha", "secondpage uniquebeta"]),
+        );
+        f.add("cells.csv", b"firstcell,secondcell\nthirdcell,fourthcell");
+        f.add(
+            "terms.txt",
+            format!("alpha{}beta", "x".repeat(4000)).as_bytes(),
+        );
+        f.drain();
+        let mut st = f
+            .store
+            .conn
+            .prepare("SELECT file_id,anchor_json,body FROM search.chunks")
+            .unwrap();
+        for row in st
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                ))
+            })
+            .unwrap()
+        {
+            let (id, anchor, body) = row.unwrap();
+            let file = f.store.file_metadata(&id).unwrap();
+            let doc = f.store.anchor_document(&file).unwrap();
+            let anchor: crate::anchors::Anchor = serde_json::from_str(&anchor).unwrap();
+            doc.validate(&anchor).unwrap();
+            assert_eq!(anchor.quote, body);
+            if file.extension == "pdf" {
+                assert!(matches!(anchor.target, crate::anchors::Target::Pdf { .. }));
+            }
+            if file.extension == "csv" {
+                assert!(matches!(
+                    anchor.target,
+                    crate::anchors::Target::Sheet { .. }
+                ));
+            }
+        }
+        assert_eq!(f.query("alpha beta")["total"], 2);
+        let r = f.query("cell");
+        assert_eq!(r["total"], 1);
+        assert!(
+            r["files"][0]["contentMatch"]["chunks"]
+                .as_array()
+                .unwrap()
+                .len()
+                <= 3
+        );
+        // Legacy document fallback retains phrases across an intentional unit seam.
+        assert_eq!(f.query("thirdcell fourthcell")["total"], 1);
     }
     #[test]
     fn production_fts_chinese_short_mixed_and_literal_syntax() {

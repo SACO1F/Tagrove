@@ -1,4 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import "./glide-select.css";
@@ -12,11 +19,19 @@ export function GlideSelect({
   disabled = false,
 }: {
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; group?: string }[];
   onChange: (value: string) => void;
   ariaLabel: string;
   disabled?: boolean;
 }) {
+  const offsets: number[] = [];
+  let menuHeight = 0;
+  options.forEach((option, index) => {
+    if (option.group && option.group !== options[index - 1]?.group)
+      menuHeight += 24;
+    offsets.push(menuHeight);
+    menuHeight += 32;
+  });
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -69,7 +84,7 @@ export function GlideSelect({
       const r = trigger.current?.getBoundingClientRect();
       if (!r) return;
       const width = Math.min(Math.max(176, r.width), innerWidth - 16);
-      const desired = Math.min(280, options.length * 32 + 14);
+      const desired = Math.min(280, menuHeight + 14);
       const below = innerHeight - r.bottom - 16;
       const above = below < desired && r.top - 16 > below;
       const height = Math.max(
@@ -91,7 +106,7 @@ export function GlideSelect({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [mounted, options.length]);
+  }, [mounted, menuHeight]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -113,8 +128,10 @@ export function GlideSelect({
   return (
     <>
       <button
+        type="button"
         ref={trigger}
         className="glide-select-trigger"
+        data-tooltip={options[selected]?.label || value}
         role="combobox"
         aria-label={ariaLabel}
         aria-expanded={open}
@@ -173,24 +190,35 @@ export function GlideSelect({
             <div className="glide-select-options">
               <div
                 className="glide-select-highlight"
-                style={{ transform: `translateY(${active * 32}px)` }}
+                style={{ transform: `translateY(${offsets[active] ?? 0}px)` }}
               />
               {options.map((option, index) => (
-                <button
-                  type="button"
-                  key={option.value}
-                  id={`${id}-${index}`}
-                  data-option-index={index}
-                  role="option"
-                  aria-selected={option.value === value}
-                  tabIndex={-1}
-                  onPointerEnter={() => setActive(index)}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => pick(index)}
-                >
-                  <span>{option.label}</span>
-                  {option.value === value && <Check size={13} />}
-                </button>
+                <Fragment key={option.value}>
+                  {option.group &&
+                    option.group !== options[index - 1]?.group && (
+                      <div
+                        className="glide-select-group-label"
+                        role="presentation"
+                      >
+                        {option.group}
+                      </div>
+                    )}
+                  <button
+                    type="button"
+                    key={option.value}
+                    id={`${id}-${index}`}
+                    data-option-index={index}
+                    role="option"
+                    aria-selected={option.value === value}
+                    tabIndex={-1}
+                    onPointerEnter={() => setActive(index)}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => pick(index)}
+                  >
+                    <span title={option.label}>{option.label}</span>
+                    {option.value === value && <Check size={13} />}
+                  </button>
+                </Fragment>
               ))}
             </div>
           </div>,

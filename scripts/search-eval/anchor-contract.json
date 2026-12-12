@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "coordinates": [
+    {
+      "id": "chinese",
+      "text": "中文",
+      "range": {
+        "start": 0,
+        "end": 2
+      },
+      "utf16Range": {
+        "start": 0,
+        "end": 2
+      },
+      "quote": "中文"
+    },
+    {
+      "id": "emoji",
+      "text": "中😀éß尾",
+      "range": {
+        "start": 1,
+        "end": 2
+      },
+      "utf16Range": {
+        "start": 1,
+        "end": 3
+      },
+      "quote": "😀"
+    },
+    {
+      "id": "combining",
+      "text": "中😀éß尾",
+      "range": {
+        "start": 2,
+        "end": 4
+      },
+      "utf16Range": {
+        "start": 3,
+        "end": 5
+      },
+      "quote": "é"
+    },
+    {
+      "id": "crlf",
+      "text": "A\r\nB",
+      "range": {
+        "start": 1,
+        "end": 3
+      },
+      "utf16Range": {
+        "start": 1,
+        "end": 3
+      },
+      "quote": "\r\n"
+    },
+    {
+      "id": "family",
+      "text": "中👩‍👩‍👧‍👦尾",
+      "range": {
+        "start": 1,
+        "end": 8
+      },
+      "utf16Range": {
+        "start": 1,
+        "end": 12
+      },
+      "quote": "👩‍👩‍👧‍👦"
+    },
+    {
+      "id": "astral",
+      "text": "𝄞乐",
+      "range": {
+        "start": 0,
+        "end": 1
+      },
+      "utf16Range": {
+        "start": 0,
+        "end": 2
+      },
+      "quote": "𝄞"
+    },
+    {
+      "id": "cursor-end",
+      "text": "尾😀",
+      "range": {
+        "start": 2,
+        "end": 2
+      },
+      "utf16Range": {
+        "start": 3,
+        "end": 3
+      },
+      "quote": ""
+    },
+    {
+      "id": "empty",
+      "text": "",
+      "range": {
+        "start": 0,
+        "end": 0
+      },
+      "utf16Range": {
+        "start": 0,
+        "end": 0
+      },
+      "quote": ""
+    }
+  ],
+  "invalidUtf16": [
+    {
+      "text": "中😀尾",
+      "range": {
+        "start": 2,
+        "end": 3
+      }
+    },
+    {
+      "text": "😀",
+      "range": {
+        "start": 0,
+        "end": 1
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "text",
+      "body": "中😀éß尾",
+      "locations": [],
+      "anchor": {
+        "version": 1,
+        "source": {
+          "fileId": "fixture",
+          "revision": "r1",
+          "identity": "i1",
+          "parser": 3,
+          "projection": "extractedText",
+          "bodyHash": "92dda99836bd9019ed51a9f9f804a4437b89bb7971220348538e2a9a4424487f"
+        },
+        "range": {
+          "start": 4,
+          "end": 5
+        },
+        "unitRange": {
+          "start": 0,
+          "end": 6
+        },
+        "quote": "ß",
+        "target": {
+          "kind": "text"
+        },
+        "normalizedRange": {
+          "start": 3,
+          "end": 5
+        }
+      }
+    },
+    {
+      "id": "pdf",
+      "body": "第一页\nTarget😀",
+      "locations": [
+        {
+          "kind": "pdf",
+          "page": 1,
+          "start": 1,
+          "length": 3
+        },
+        {
+          "kind": "pdf",
+          "page": 2,
+          "start": 5,
+          "length": 7
+        }
+      ],
+      "anchor": {
+        "version": 1,
+        "source": {
+          "fileId": "fixture",
+          "revision": "r1",
+          "identity": "i1",
+          "parser": 3,
+          "projection": "extractedText",
+          "bodyHash": "7b644a29fe70222deb49441944c2accd5d2cb143a1572bb13abafcb8aacfca3d"
+        },
+        "range": {
+          "start": 4,
+          "end": 10
+        },
+        "unitRange": {
+          "start": 4,
+          "end": 11
+        },
+        "quote": "Target",
+        "target": {
+          "kind": "pdf",
+          "page": 2
+        },
+        "normalizedRange": {
+          "start": 4,
+          "end": 10
+        }
+      }
+    },
+    {
+      "id": "sheet",
+      "body": "标题\n😀目标\n",
+      "locations": [
+        {
+          "kind": "sheet",
+          "sheet": 0,
+          "sheetName": "数据",
+          "row": 1,
+          "column": 0,
+          "cell": "A1",
+          "start": 1,
+          "length": 2
+        },
+        {
+          "kind": "sheet",
+          "sheet": 0,
+          "sheetName": "数据",
+          "row": 2,
+          "column": 1,
+          "cell": "B2",
+          "start": 4,
+          "length": 3
+        }
+      ],
+      "anchor": {
+        "version": 1,
+        "source": {
+          "fileId": "fixture",
+          "revision": "r1",
+          "identity": "i1",
+          "parser": 3,
+          "projection": "extractedText",
+          "bodyHash": "90dd4d96688371a2633f844012a117aaf6f666dacf770af75374ea656ba99fa4"
+        },
+        "range": {
+          "start": 4,
+          "end": 6
+        },
+        "unitRange": {
+          "start": 3,
+          "end": 6
+        },
+        "quote": "目标",
+        "target": {
+          "kind": "sheet",
+          "sheet": 0,
+          "sheetName": "数据",
+          "row": 2,
+          "column": 1,
+          "cell": "B2"
+        },
+        "normalizedRange": {
+          "start": 4,
+          "end": 6
+        }
+      }
+    },
+    {
+      "id": "word",
+      "body": "前😀\n目标é\n",
+      "locations": [
+        {
+          "kind": "word",
+          "block": 0,
+          "paragraph": 1,
+          "start": 1,
+          "length": 2
+        },
+        {
+          "kind": "word",
+          "block": 1,
+          "tableRow": 0,
+          "tableColumn": 0,
+          "cellParagraph": 0,
+          "start": 4,
+          "length": 4
+        }
+      ],
+      "anchor": {
+        "version": 1,
+        "source": {
+          "fileId": "fixture",
+          "revision": "r1",
+          "identity": "i1",
+          "parser": 3,
+          "projection": "extractedText",
+          "bodyHash": "63b12edee2c9f8d54542cff06e81f4a7a4c52dc13cad115267ffab6d2dcd9fc3"
+        },
+        "range": {
+          "start": 3,
+          "end": 5
+        },
+        "unitRange": {
+          "start": 3,
+          "end": 7
+        },
+        "quote": "目标",
+        "target": {
+          "kind": "word",
+          "block": 1,
+          "tableRow": 0,
+          "tableColumn": 0,
+          "cellParagraph": 0
+        },
+        "normalizedRange": {
+          "start": 3,
+          "end": 5
+        }
+      }
+    }
+  ]
+}

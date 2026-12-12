@@ -12,6 +12,7 @@
   height: 38px;
 }
 .reader-segment-thumb {
+  transform-origin: left center;
   position: absolute;
   pointer-events: none;
   top: 3px;
@@ -19,7 +20,7 @@
   border-radius: 9px;
   background: var(--panel);
   box-shadow: 0 2px 5px rgb(18 44 31 / 9%);
-  z-index: -1;
+  z-index: 0;
 }
 .inspector-tabs-bar .reader-segment.detail-tabs {
   display: grid;
@@ -147,3 +148,7 @@
     transition: none;
   }
 }
+
+.reader-segment > button { position: relative; z-index: 1; box-shadow: none; background: transparent; }
+
+.reader-segment > button:hover:not(:disabled) { background: transparent; }

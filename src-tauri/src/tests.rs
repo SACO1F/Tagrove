@@ -596,11 +596,11 @@ fn backup_checksum_rejects_tampering() {
         let mut file = reader.by_index(i).unwrap();
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).unwrap();
-        if file.name() == "metadata.sqlite" {
+        if file.name().unwrap() == "metadata.sqlite" {
             bytes[100] ^= 1;
         }
         writer
-            .start_file(file.name(), zip::write::SimpleFileOptions::default())
+            .start_file(file.name().unwrap().into_owned(), zip::write::SimpleFileOptions::default())
             .unwrap();
         writer.write_all(&bytes).unwrap();
     }
@@ -1189,4 +1189,27 @@ fn markdown_editor_rejects_partial_non_utf8_readonly_and_non_markdown_writes() {
     fs::set_permissions(&file.path, original).unwrap();
     assert!(saved.unwrap_err().starts_with("ACCESS_DENIED"));
     assert_eq!(fs::read(&file.path).unwrap(), b"original");
+}
+#[test]
+fn recent_scope_is_rolling_seven_days_and_count_agrees() {
+    let mut f = Fixture::new();
+    let fresh = f.add("fresh.txt", b"fresh");
+    let inside = f.add("inside.txt", b"inside");
+    let old = f.add("old.txt", b"old");
+    let future = f.add("future.txt", b"future");
+    let removed = f.add("removed.txt", b"removed");
+    let time = now();
+    let week = 7 * 24 * 60 * 60 * 1000;
+    for (id, added) in [(&fresh.id,time),(&inside.id,time-week+60_000),(&old.id,time-week-60_000),(&future.id,time+60_000),(&removed.id,time)] {
+        f.store.conn.execute("UPDATE files SET added=? WHERE id=?", rusqlite::params![added,id]).unwrap();
+    }
+    f.store.conn.execute("UPDATE files SET removed_at=? WHERE id=?", rusqlite::params![time,removed.id]).unwrap();
+    let mut query = q();
+    query.scope = "recent".into();
+    let result = f.query(query);
+    let ids: Vec<_> = result["files"].as_array().unwrap().iter().map(|v|v["id"].as_str().unwrap()).collect();
+    assert_eq!(ids.len(),2);
+    assert!(ids.contains(&fresh.id.as_str()) && ids.contains(&inside.id.as_str()));
+    assert_eq!(f.store.bootstrap().unwrap()["counts"]["recent"],2);
+    assert_eq!(f.query(q())["total"],4);
 }

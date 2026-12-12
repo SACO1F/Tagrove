@@ -1,3 +1,4 @@
+import { useSettingsPolling } from "./SettingsPage";
 import { SettingsSection } from "./SettingsSection";
 import { ReviewHistory } from "./ReviewHistory";
 import { t as ui, tf } from "./i18n";
@@ -57,10 +58,17 @@ export function ContentSnippet({ file }: { file: LocalFile }) {
         )}
       </span>
       <small data-tooltip={file.contentMatch.coverage}>
-        {file.contentMatch.source} ·{" "}
+        {file.contentMatch.ocr
+          ? file.contentMatch.ocr.page
+            ? ui("PDF OCR")
+            : ui("图片 OCR")
+          : file.contentMatch.source}{" "}
+        ·{" "}
         {file.contentMatch.semantic
           ? tf("相似度 {0}（非置信度）", file.contentMatch.score?.toFixed(2))
-          : file.contentMatch.encoding}
+          : file.contentMatch.ocr
+            ? tf("识别置信值 {0}", file.contentMatch.ocr.confidence.toFixed(2))
+            : file.contentMatch.encoding}
         {file.contentMatch.truncated ? ui(" · 部分内容") : ""}
       </small>
     </span>
@@ -68,6 +76,7 @@ export function ContentSnippet({ file }: { file: LocalFile }) {
 }
 
 export function TextIndexSettings({ compact = false }: { compact?: boolean }) {
+  const settingsActivity = useSettingsPolling();
   const [status, setStatus] = useState<TextIndexStatus>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -76,6 +85,7 @@ export function TextIndexSettings({ compact = false }: { compact?: boolean }) {
     let active = true,
       polling = false;
     const poll = async () => {
+      if (!settingsActivity.current) return;
       if (polling) return;
       polling = true;
       try {
@@ -122,7 +132,10 @@ export function TextIndexSettings({ compact = false }: { compact?: boolean }) {
         <div>
           {!compact && (
             <p>
-              {ui("搜索已加入的文本、Office 和 PDF 正文，内容保存在本机。")}
+              {ui("搜索已加入的文本、Office 和 PDF 正文，内容保存在本机。")}{" "}
+              {ui(
+                "索引运行时自动检查文件修改并更新正文；暂停后停止更新，不会自动发送向量请求。",
+              )}
             </p>
           )}
         </div>
@@ -215,7 +228,7 @@ export function TextIndexSettings({ compact = false }: { compact?: boolean }) {
                 {size(status.readLimit)}
                 {ui("；正文与规范化文本共")} {size(status.textBudget)}
                 {ui(
-                  "。Office 每文件最多提取 2 MiB 正文、20,000 个位置；DOCX／XLSX 源文件上限 32 MiB，CSV／TSV 上限 8 MiB。公式只读已保存的原始结果。PDF 源文件上限 32 MiB，最多前 500 页、单页 256 KiB、正文合计 2 MiB；扫描件暂不支持 OCR，加密 PDF 不索引。",
+                  "。Office 每文件最多提取 2 MiB 正文、20,000 个位置；DOCX／XLSX 源文件上限 32 MiB，CSV／TSV 上限 8 MiB。公式只读已保存的原始结果。PDF 源文件上限 32 MiB，最多前 500 页、单页 256 KiB、正文合计 2 MiB；扫描页可在阅读器按页 OCR，加密 PDF 不索引。",
                 )}
               </p>
               <button
@@ -258,11 +271,13 @@ export function TextIndexSettings({ compact = false }: { compact?: boolean }) {
               <ul>
                 {status.errors.slice(0, 5).map((item, i) => (
                   <li key={i}>
-                    <p>{item.name}：{message(item.error)}</p>
+                    <p>
+                      {item.name}：{message(item.error)}
+                    </p>
                   </li>
                 ))}
               </ul>
-              <p className="subtle">{ui("修复文件后可重建索引重试。")}</p>
+              <></>
             </ReviewHistory>
           )}
         </>

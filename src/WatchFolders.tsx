@@ -1,3 +1,4 @@
+import SquishSwitch from "./SquishSwitch";
 import { currentLanguage } from "./i18n";
 import { t as ui, tf } from "./i18n";
 import { useEffect, useState } from "react";
@@ -125,11 +126,7 @@ export function WatchFolders({ onClose }: { onClose: () => void }) {
       wide
     >
       <div className="modal-content watch-folders">
-        <p className="muted">
-          {ui(
-            "自动加入符合规则的现有及新增文件；文件删除或离线时保留标注。约每 5 秒检查，等待文件稳定后加入。",
-          )}
-        </p>
+        <></>
         <div className="watch-toolbar">
           <button
             className="button"
@@ -191,18 +188,13 @@ export function WatchFolders({ onClose }: { onClose: () => void }) {
                 </button>
               </div>
             </label>
-            <label className="watch-check">
-              <input
-                type="checkbox"
-                aria-label={ui("包含子文件夹")}
-                checked={edit.recursive}
-                disabled={busy}
-                onChange={(e) =>
-                  setEdit({ ...edit, recursive: e.target.checked })
-                }
-              />
-              {ui("包含子文件夹")}
-            </label>
+            <SquishSwitch
+              className="watch-check"
+              label={ui("包含子文件夹")}
+              checked={edit.recursive}
+              disabled={busy}
+              onChange={(recursive) => setEdit({ ...edit, recursive })}
+            />
             <label>
               {ui("忽略规则")}
               <textarea
@@ -212,27 +204,16 @@ export function WatchFolders({ onClose }: { onClose: () => void }) {
                 value={ignore}
                 onChange={(e) => setIgnore(e.target.value)}
               />
-              <small>
-                {ui(
-                  "* 匹配任意字符，? 匹配单个字符；每行一条，匹配相对路径或文件／目录名。",
-                )}
-              </small>
+              <></>
             </label>
-            <label className="watch-check">
-              <input
-                type="checkbox"
-                aria-label={ui("允许此目录自动 AI 标注")}
-                checked={edit.ai}
-                disabled={busy}
-                onChange={(e) => setEdit({ ...edit, ai: e.target.checked })}
-              />
-              {ui("允许此目录自动 AI 标注")}
-            </label>
-            <p className="subtle">
-              {ui(
-                "默认关闭；勾选后仍需全局 AI 已启用。只对本规则新加入的文件应用，手工标注导入规则不变。",
-              )}
-            </p>
+            <SquishSwitch
+              className="watch-check"
+              label={ui("允许此目录自动 AI 标注")}
+              checked={edit.ai}
+              disabled={busy}
+              onChange={(ai) => setEdit({ ...edit, ai })}
+            />
+            <></>
             <div className="watch-editor-actions">
               <button
                 className="button"
@@ -257,11 +238,7 @@ export function WatchFolders({ onClose }: { onClose: () => void }) {
           </form>
         )}
         {!data && !error && <p role="status">{ui("正在读取监听规则…")}</p>}
-        {data && !data.rules.length && !edit && (
-          <p className="watch-empty">
-            {ui("添加常用文件夹，新资料会自动进入工作台。")}
-          </p>
-        )}
+        {data && !data.rules.length && !edit && <></>}
         <div className="watch-list">
           {data?.rules.map(({ rule, status }) => (
             <article
@@ -358,11 +335,7 @@ export function WatchFolders({ onClose }: { onClose: () => void }) {
             {error}
           </p>
         )}
-        <p className="subtle">
-          {ui(
-            "暂停与移除监听均保留已导入文件和标注。应用关闭后不监听，下次启动补扫；统计为本次运行。跨盘或不确定的移动请使用路径修复。",
-          )}
-        </p>
+        <></>
         <div className="watch-editor-actions">
           <button className="button" disabled={busy} onClick={onClose}>
             {ui("完成")}

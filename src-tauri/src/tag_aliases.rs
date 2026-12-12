@@ -479,7 +479,8 @@ mod tests {
     fn migration_snapshot_and_backup_roundtrip_keep_aliases() {
         let (d, mut s, fid, t) = setup();
         let root = s.root.clone();
-        s.conn.execute_batch("DROP TABLE tag_aliases;DELETE FROM schema_migrations WHERE version=3;PRAGMA user_version=2;").unwrap();
+        crate::question_matches::drop_schema(&s.conn);
+        s.conn.execute_batch("DROP TABLE questions;DELETE FROM schema_migrations WHERE version=13;DROP TABLE board_operations;DELETE FROM schema_migrations WHERE version=12;DROP TABLE board_edges;DROP TABLE board_nodes;DROP TABLE boards;DELETE FROM schema_migrations WHERE version=11;DROP TABLE operation_compensations;DROP TABLE evidence_operations;DROP TABLE evidence_refs;DELETE FROM schema_migrations WHERE version=10;DROP TABLE memory_events;DROP TABLE memory_ranges;DROP TABLE memory_settings;DELETE FROM schema_migrations WHERE version=9;DROP TABLE index_outbox;DROP TABLE operation_log;DROP TABLE project_files;DROP TABLE projects;DELETE FROM schema_migrations WHERE version=8;DROP TABLE tag_aliases;DELETE FROM schema_migrations WHERE version=3;PRAGMA user_version=2;").unwrap();
         drop(s);
         s = Store::open(&root).unwrap();
         let snapshot = root.join("backups/before-tag-aliases-schema-v2.sqlite");

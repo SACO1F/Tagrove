@@ -108,12 +108,6 @@
   font-size: calc(11px * var(--ui-font-scale, 1));
 }
 
-:root[data-accent]:not([data-accent="green"]) {
-  --tag-action-fill: color-mix(in srgb, var(--accent-soft) 68%, transparent);
-  --tag-action-hover: color-mix(in srgb, var(--accent-soft) 88%, transparent);
-  --tag-action-shadow: 0 8px 24px
-    color-mix(in srgb, var(--accent) 12%, transparent);
-}
 :root[data-accent]:not([data-accent="green"]) .preview-placeholder {
   color: var(--muted);
 }
@@ -142,12 +136,6 @@
   background: transparent;
   box-shadow: none;
 }
-.app-shell .sidebar-tag-row > .sidebar-tag-edit {
-  width: 26px;
-  height: 28px;
-  padding: 0;
-  justify-self: center;
-}
 .app-shell .sidebar-tag-row > button:focus-visible {
   outline-offset: -2px;
 }
@@ -169,27 +157,6 @@
   --accent-light: #475781;
   --accent-dark: #b8c5ea;
 }
-.app-shell .sidebar .sidebar-tag-row > .sidebar-tag-edit {
-  border-radius: 8px;
-  transition:
-    background 160ms ease,
-    box-shadow 160ms ease,
-    color 160ms ease;
-}
-.app-shell .sidebar .sidebar-tag-row > .sidebar-tag-edit:hover,
-.app-shell .sidebar .sidebar-tag-row > .sidebar-tag-edit:focus-visible {
-  color: var(--accent);
-  background: var(--hover);
-  box-shadow:
-    0 2px 6px color-mix(in srgb, var(--ink) 12%, transparent),
-    inset 0 0 0 1px var(--glass-outline);
-}
-@media (prefers-reduced-motion: reduce) {
-  .app-shell .sidebar .sidebar-tag-row > .sidebar-tag-edit {
-    transition: none;
-  }
-}
-
 /* Separate explanatory copy from the action it introduces. */
 .auto-tag-settings .folder-backfill-action {
   margin-top: 12px;
@@ -222,3 +189,112 @@
   --accent-light: #715044;
   --accent-dark: #d7baab;
 }
+/* 所有主工作区共用导航底色；避免在项目页与资料页切换时出现色阶变化。 */
+:root { --window-corner-radius:8px; --workspace-surface:var(--bg); }
+:root[data-accent]:not([data-accent="green"]) .app-shell,
+:root .app-shell.app-shell,
+:root .app-shell > .sidebar,
+:root .app-shell > .app-topbar,
+:root .app-shell > .workspace,
+:root .app-shell .projects-workspace .project-directory,
+:root .app-shell .projects-workspace .project-detail {
+  background:var(--workspace-surface);
+}
+:root .app-shell > .sidebar,
+:root .app-shell > .app-topbar { backdrop-filter:none; }
+:root .app-shell > .workspace {
+  border-top-left-radius:var(--window-corner-radius);
+}
+/* 分隔条高光跟随指针，向两端渐隐；上下留白避开工作区圆角。 */
+.app-shell .sidebar-resize-handle::after,
+.app-shell .inspector-resize-handle::after {
+  top:12px; bottom:12px; border-radius:999px;
+  background:linear-gradient(to bottom,
+    transparent calc(var(--resize-glow-y, 50%) - 150px),
+    var(--accent) var(--resize-glow-y, 50%),
+    transparent calc(var(--resize-glow-y, 50%) + 150px));
+}
+.app-shell .sidebar-resize-handle:hover::after,
+.app-shell.sidebar-is-resizing .sidebar-resize-handle::after,
+.app-shell .inspector-resize-handle:hover::after,
+.app-shell .inspector-reveal.is-resizing .inspector-resize-handle::after { opacity:.9; }
+.app-shell .sidebar-resize-handle::after,
+.app-shell .inspector-resize-handle::after {
+  mask-image:linear-gradient(to bottom,transparent,#000 12px,#000 calc(100% - 12px),transparent);
+}
+/* 分隔条视觉中心与实际边界线对齐，命中区域仍保持 9px。 */
+.app-shell .sidebar-resize-handle { right:-5px; }
+.app-shell .inspector-resize-handle { left:-3px; }
+.app-shell .sidebar-resize-handle::after { left:4px; }
+.app-shell .inspector-resize-handle::after { left:2px; }
+.app-shell .sidebar-index-content.is-index-collapsed {
+  flex:0 0 0; height:0; opacity:0; visibility:hidden; overflow:hidden; pointer-events:none;
+}
+.app-shell .sidebar-index-nav .tag-index-toggle {
+  position:absolute; right:48px; left:auto; top:50%; width:18px;
+  color:var(--muted); font-size:14px; text-align:center;
+}
+.app-shell.sidebar-is-collapsed .tag-index-toggle { display:none; }
+.projects-host.workspace-split > .projects-workspace { flex:1; width:0; min-width:0; }
+.project-graph .project-graph-layout { grid-template-columns:minmax(0,1fr); }
+
+.app-shell .sidebar-resize-handle::after { width:1px; left:4px; }
+.app-shell .inspector-resize-handle::after { width:1px; left:3px; }
+
+/* 索引状态符号不继承导航标题的绝对定位，避免覆盖文字。 */
+.app-shell .sidebar .sidebar-index-nav.main-nav > button > .tag-index-toggle {
+  position:absolute; left:auto; right:48px; top:50%; width:18px;
+  transform:translateY(-50%); font-size:14px; text-align:center;
+}
+@media(max-width:1100px) {
+  .projects-host .projects-layout { grid-template-columns:200px minmax(0,1fr); }
+}
+
+/* 始终预留滚动条轨道，标签编辑列不再随溢出状态左右跳动。 */
+.app-shell .sidebar-tags { scrollbar-gutter:stable; }
+:root .projects-host .projects-layout { grid-template-columns:340px minmax(0,1fr); }
+@media(max-width:1100px) { :root .projects-host .projects-layout { grid-template-columns:320px minmax(0,1fr); } }
+
+/* 文件详情与阅读工具的图标操作共用标准次级按钮表面。 */
+:root .app-shell .inspector .icon-button {
+  width:32px; height:32px; min-width:32px; padding:7px;
+  border:1px solid var(--control-edge); border-radius:12px;
+  background:var(--panel);
+  box-shadow:var(--control-shadow);
+}
+:root .app-shell .inspector .button:not(.primary) {
+  min-height:32px; border:1px solid var(--control-edge); border-radius:12px;
+  background:var(--panel);
+  box-shadow:var(--control-shadow);
+}
+:root .app-shell .inspector .icon-button:hover:not(:disabled),
+:root .app-shell .inspector .button:not(.primary):hover:not(:disabled) {
+  color:var(--accent); border-color:var(--accent); background:var(--hover);
+}
+
+/* 标签索引沿高度向下展开，避免内容整块闪现。 */
+.app-shell .sidebar-index-reveal { display:grid; grid-template-rows:1fr; flex:1; min-height:0; opacity:1; transition:grid-template-rows 240ms cubic-bezier(.22,1,.36,1),opacity 160ms ease; }
+.app-shell .sidebar-index-reveal.is-closed { grid-template-rows:0fr; opacity:0; }
+.app-shell .sidebar-index-reveal > .sidebar-index-content { min-height:0; height:auto; overflow:hidden; }
+.app-shell .sidebar-index-reveal.is-closed > .sidebar-index-content { visibility:hidden; transition:visibility 0s 240ms; }
+.app-shell .sidebar-index-reveal:not(.is-closed) > .sidebar-index-content { visibility:visible; }
+/* 资料页图谱占满内容区，搜索与分组悬浮在画布内。 */
+:root .app-shell .file-area.is-graph-view { padding:0; overflow:hidden; display:flex; scrollbar-gutter:auto; }
+.file-area.is-graph-view > .files-layout-motion { display:flex; flex:1; min-width:0; min-height:0; height:100%; }
+.file-area.is-graph-view .project-graph { padding:0; display:flex; flex:1; min-height:0; flex-direction:column; }
+.file-area.is-graph-view .project-graph-layout { flex:1; display:flex; border:0; border-radius:0; min-height:0; }
+.file-area.is-graph-view .project-graph-canvas { flex:1; height:100%; min-height:0; }
+.graph-library-tools { position:absolute; left:16px; top:16px; z-index:5; width:260px; max-width:calc(100% - 32px); padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:var(--control-shadow); max-height:calc(100% - 100px); overflow:auto; }
+.graph-library-tools .project-graph-toolbar { display:flex; flex-direction:column; align-items:stretch; gap:8px; margin:0; }
+.graph-library-tools .project-graph-toolbar > span { font-size:11px; }
+.graph-library-tools .project-graph-toolbar input { width:100%; }
+/* 项目栏作为图谱内浮层，不再占用固定列。 */
+:root .projects-host .projects-layout.is-floating-graph { display:block; position:relative; width:100%; height:100%; min-height:0; flex:1; }
+.projects-layout.is-floating-graph > .project-detail { position:absolute; inset:0; padding:0; }
+.projects-layout.is-floating-graph .project-directory.is-floating { position:absolute; left:0; top:0; z-index:20; width:280px; max-width:calc(100% - 32px); height:auto; max-height:calc(100% - 32px); min-height:0; padding:14px; gap:14px; border:1px solid var(--control-edge); border-radius:16px; background:var(--panel); box-shadow:var(--shadow); overflow:auto; scrollbar-gutter:stable; }
+.project-float-grip { display:flex; align-items:center; gap:8px; position:sticky; top:-14px; z-index:1; margin:-14px -14px 0; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--panel); cursor:grab; touch-action:none; user-select:none; font-size:12px; color:var(--muted); }
+.project-float-grip:active { cursor:grabbing; }
+.projects-layout.is-floating-graph .project-sidebar-graph { flex:0 0 auto; }
+@media(prefers-reduced-motion:reduce) { .app-shell .sidebar-index-reveal { transition:none; } .app-shell .sidebar-index-reveal.is-closed > .sidebar-index-content { transition:none; } }
+.project-directory.is-floating[data-dragging="true"] { box-shadow:0 8px 24px #00000020; }
+.project-directory.is-floating[data-dragging="true"] .project-float-grip { cursor:grabbing; }

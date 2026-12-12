@@ -13,7 +13,7 @@ use std::{
     },
     time::Duration,
 };
-pub const MAX_FILES: usize = 500;
+pub const MAX_FILES: usize = 2000;
 pub const MAX_DIM: usize = 2048;
 pub const CACHE_BUDGET: i64 = 32 * 1024 * 1024;
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -22,8 +22,14 @@ pub struct Config {
     pub enabled: bool,
     pub endpoint: String,
     pub model: String,
+    pub model_revision: String,
+    pub encoder_version: String,
     pub max_requests: usize,
     pub min_similarity: f32,
+    pub batch_size: usize,
+    pub max_input_characters: usize,
+    pub max_task_characters: usize,
+    pub max_task_chunks: usize,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -31,8 +37,14 @@ impl Default for Config {
             enabled: false,
             endpoint: String::new(),
             model: String::new(),
+            model_revision: "provider-default".into(),
+            encoder_version: "samples-v1".into(),
             max_requests: 100,
             min_similarity: 0.35,
+            batch_size: 3,
+            max_input_characters: 800,
+            max_task_characters: 240_000,
+            max_task_chunks: 10_000,
         }
     }
 }
@@ -46,6 +58,12 @@ impl Config {
         };
         c.validate()
             .map_err(|e| e.replace("；图片识别需要支持视觉的模型", ""))?;
+        if [&self.model_revision, &self.encoder_version]
+            .iter()
+            .any(|s| s.trim().is_empty() || s.len() > 200 || s.chars().any(char::is_control))
+        {
+            return Err(err("SEMANTIC_CONFIG", "模型版本与预处理标识无效"));
+        }
         self.endpoint = c.endpoint;
         self.model = c.model;
         if self.enabled
@@ -62,6 +80,13 @@ impl Config {
                 "SEMANTIC_CONFIG",
                 "请填写 Embeddings 服务根地址，不能使用对话接口",
             ));
+        }
+        if !(1..=16).contains(&self.batch_size)
+            || !(200..=1000).contains(&self.max_input_characters)
+            || !(1..=10_000_000).contains(&self.max_task_characters)
+            || !(1..=20_000).contains(&self.max_task_chunks)
+        {
+            return Err(err("SEMANTIC_CONFIG", "片段批次或任务预算无效"));
         }
         if !(1..=200).contains(&self.max_requests)
             || !self.min_similarity.is_finite()
@@ -87,12 +112,47 @@ impl Config {
             )
         }
     }
-    fn stamp(&self) -> String {
-        sha(&format!("samples-v1\n{}\n{}", self.url(), self.model))
+    pub(crate) fn stamp(&self) -> String {
+        // Keep the default legacy profile key so a validated JSON cache can
+        // migrate locally without contacting a provider. Non-default versions
+        // are isolated even when endpoint, model name and dimension agree.
+        if self.model_revision == "provider-default" && self.encoder_version == "samples-v1" {
+            sha(&format!("samples-v1\n{}\n{}", self.url(), self.model))
+        } else {
+            sha(&json!({"service":self.url(),"model":self.model,"revision":self.model_revision,"preprocessing":self.encoder_version}).to_string())
+        }
     }
 }
 fn sha(s: &str) -> String {
     format!("{:x}", Sha256::digest(s.as_bytes()))
+}
+/// Preview reads use their own WAL snapshots, never the annotation Store lock.
+pub fn planner(root: &std::path::Path) -> Result<Store> {
+    let conn = rusqlite::Connection::open_with_flags(
+        root.join("library.sqlite"),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .map_err(sql_err)?;
+    conn.busy_timeout(Duration::from_secs(5)).map_err(sql_err)?;
+    for schema in ["search", "semantic"] {
+        conn.execute(
+            &format!("ATTACH DATABASE ? AS {schema}"),
+            [root
+                .join(format!("cache/{schema}/index.sqlite"))
+                .to_string_lossy()
+                .as_ref()],
+        )
+        .map_err(sql_err)?;
+    }
+    conn.execute_batch("BEGIN").map_err(sql_err)?;
+    Ok(Store {
+        conn,
+        root: root.into(),
+        undo: vec![],
+        recovery_notice: String::new(),
+        embedding_cache: Default::default(),
+        viewing:Default::default(),
+    })
 }
 pub fn attach(s: &Store) -> Result<()> {
     match attach_once(s) {
@@ -123,7 +183,9 @@ fn attach_once(s: &Store) -> Result<()> {
             [dir.join("index.sqlite").to_string_lossy().as_ref()],
         )
         .map_err(sql_err)?;
-    s.conn.execute_batch("PRAGMA semantic.journal_mode=WAL;PRAGMA semantic.secure_delete=ON;CREATE TABLE IF NOT EXISTS semantic.samples(file_id TEXT NOT NULL,stamp TEXT NOT NULL,model_key TEXT NOT NULL,slot INTEGER NOT NULL,start INTEGER NOT NULL,text TEXT NOT NULL,location TEXT NOT NULL,vector TEXT NOT NULL,dim INTEGER NOT NULL,PRIMARY KEY(file_id,slot));CREATE TABLE IF NOT EXISTS semantic.control(id INTEGER PRIMARY KEY CHECK(id=1),generation INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL DEFAULT 'idle',requested INTEGER NOT NULL DEFAULT 0,completed INTEGER NOT NULL DEFAULT 0,failed INTEGER NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '');CREATE TABLE IF NOT EXISTS semantic.queue(file_id TEXT PRIMARY KEY,batch TEXT NOT NULL,created INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',error TEXT NOT NULL DEFAULT '');UPDATE semantic.queue SET state='interrupted' WHERE state IN ('waiting','running');INSERT OR IGNORE INTO semantic.control(id) VALUES(1);UPDATE semantic.control SET state='interrupted',generation=generation+1 WHERE state='running';").map_err(sql_err)?;
+    s.conn.execute_batch("PRAGMA semantic.journal_mode=WAL;PRAGMA semantic.secure_delete=ON;CREATE TABLE IF NOT EXISTS semantic.control(id INTEGER PRIMARY KEY CHECK(id=1),generation INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL DEFAULT 'idle',requested INTEGER NOT NULL DEFAULT 0,completed INTEGER NOT NULL DEFAULT 0,failed INTEGER NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '');CREATE TABLE IF NOT EXISTS semantic.queue(file_id TEXT PRIMARY KEY,batch TEXT NOT NULL,created INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',error TEXT NOT NULL DEFAULT '');UPDATE semantic.queue SET state='interrupted' WHERE state IN ('waiting','running');INSERT OR IGNORE INTO semantic.control(id) VALUES(1);UPDATE semantic.control SET state='interrupted',generation=generation+1 WHERE state='running';").map_err(sql_err)?;
+    crate::embedding_store::attach(s)?;
+    crate::semantic_batches::attach(s)?;
     Ok(())
 }
 #[derive(Clone, Serialize, Deserialize)]
@@ -136,9 +198,64 @@ pub struct Sample {
 pub struct Work {
     pub id: String,
     pub name: String,
+    pub revision: String,
+    pub identity: String,
+    pub body_hash: String,
     pub stamp: String,
     pub samples: Vec<Sample>,
     pub reuse: Option<Vec<Vec<f32>>>,
+    pub cached_vectors: Vec<Option<Vec<f32>>>,
+    pub force: bool,
+    pub resume: bool,
+    pub allowed_inputs: Option<Vec<String>>,
+}
+impl Work {
+    pub fn inputs(&self) -> Vec<String> {
+        let mut inputs = vec![];
+        for (sample, cached) in self.samples.iter().zip(&self.cached_vectors) {
+            if cached.is_none()
+                && self
+                    .allowed_inputs
+                    .as_ref()
+                    .is_none_or(|v| v.contains(&sample.text))
+                && !inputs.contains(&sample.text)
+            {
+                inputs.push(sample.text.clone());
+            }
+        }
+        inputs
+    }
+    pub fn accept(&mut self, inputs: &[String], fresh: &[Vec<f32>]) -> Result<()> {
+        if inputs.len() != fresh.len() {
+            return Err(err("SEMANTIC_RESPONSE", "向量数量不一致"));
+        }
+        for (sample, cached) in self.samples.iter().zip(&mut self.cached_vectors) {
+            if let Some(i) = inputs.iter().position(|text| text == &sample.text) {
+                *cached = Some(fresh[i].clone());
+            }
+        }
+        Ok(())
+    }
+    pub fn complete(&self, inputs: &[String], fresh: &[Vec<f32>]) -> Result<Vec<Vec<f32>>> {
+        if inputs.len() != fresh.len() {
+            return Err(err("SEMANTIC_RESPONSE", "向量数量不一致"));
+        }
+        self.samples
+            .iter()
+            .zip(&self.cached_vectors)
+            .map(|(s, cached)| {
+                cached
+                    .clone()
+                    .or_else(|| {
+                        inputs
+                            .iter()
+                            .position(|text| text == &s.text)
+                            .map(|i| fresh[i].clone())
+                    })
+                    .ok_or_else(|| err("SEMANTIC_CACHE", "片段向量缺失"))
+            })
+            .collect()
+    }
 }
 #[cfg(test)]
 fn sample(body: &str, locations: &[Value]) -> Vec<Sample> {
@@ -214,7 +331,7 @@ impl Store {
             ));
         }
         let old = self.semantic_config()?;
-        self.conn.execute("UPDATE semantic.queue SET state='interrupted' WHERE state IN ('waiting','running')",[]).map_err(sql_err)?;
+        self.conn.execute_batch("UPDATE semantic.runs SET state='interrupted' WHERE state='running';UPDATE semantic.queue SET state='interrupted' WHERE state IN ('waiting','running');").map_err(sql_err)?;
         let secret = v["apiKey"].as_str().unwrap_or("").trim();
         if !secret.is_empty() {
             ai::write_secret(&self.root, "semantic-key.dpapi", secret)?;
@@ -231,112 +348,21 @@ impl Store {
         self.semantic_status()
     }
     pub fn semantic_clear(&self) -> Result<Value> {
-        self.conn.execute_batch("UPDATE semantic.control SET generation=generation+1,state='idle',error='' WHERE id=1;DELETE FROM semantic.samples;DELETE FROM semantic.queue;PRAGMA semantic.wal_checkpoint(TRUNCATE);VACUUM semantic;").map_err(sql_err)?;
+        *self.embedding_cache.matrix.borrow_mut() = None;
+        self.conn.execute_batch("UPDATE semantic.control SET generation=generation+1,state='idle',error='' WHERE id=1;DELETE FROM semantic.run_files;DELETE FROM semantic.coverage;DELETE FROM semantic.runs;DELETE FROM semantic.staged;DELETE FROM semantic.samples;DELETE FROM semantic.embeddings;DELETE FROM semantic.spaces;DELETE FROM semantic.queue;PRAGMA semantic.wal_checkpoint(TRUNCATE);VACUUM semantic;").map_err(sql_err)?;
         self.semantic_status()
     }
-    fn semantic_work(&self, ids: Option<&[String]>) -> Result<Vec<Work>> {
-        if !self.search_enabled()? {
-            return Err(err("INDEX_DISABLED", "请先启用正文索引并等待文件处理完成"));
-        }
-        let mut sql = "SELECT f.id,f.name,f.revision,f.identity,f.path,d.updated_at,d.locations,length(d.body),substr(d.body,1,1000),substr(d.body,max(1,length(d.body)/2-499),1000),substr(d.body,max(1,length(d.body)-999),1000) FROM files f JOIN search.docs d ON d.id=f.id WHERE f.removed_at IS NULL AND f.status='available' AND d.state='done' AND d.parser=3 AND d.revision=f.revision AND d.identity=f.identity AND d.path=f.path ORDER BY f.added DESC,f.id LIMIT 500".to_string();
-        if let Some(ids) = ids {
-            if ids.is_empty() || ids.len() > MAX_FILES {
-                return Err(err("INVALID_INPUT", "请选择 1～500 个文件"));
-            }
-            sql = sql.replace(
-                " ORDER BY",
-                &format!(" AND f.id IN ({}) ORDER BY", vec!["?"; ids.len()].join(",")),
-            );
-        }
-        let mut st = self.conn.prepare(&sql).map_err(sql_err)?;
-        let rows = st
-            .query_map(
-                rusqlite::params_from_iter(ids.iter().flat_map(|v| v.iter())),
-                |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, String>(2)?,
-                        r.get::<_, String>(3)?,
-                        r.get::<_, String>(4)?,
-                        r.get::<_, i64>(5)?,
-                        r.get::<_, String>(6)?,
-                        r.get::<_, usize>(7)?,
-                        r.get::<_, String>(8)?,
-                        r.get::<_, String>(9)?,
-                        r.get::<_, String>(10)?,
-                    ))
-                },
-            )
-            .map_err(sql_err)?;
-        let mut out = vec![];
-        for row in rows {
-            let (id, name, revision, identity, path, updated, locations, len, first, middle, last) =
-                row.map_err(sql_err)?;
-            let stamp = doc_stamp(
-                &revision,
-                &identity,
-                &path,
-                &format!("{updated}:{len}"),
-                &locations,
-            );
-            let loc: Vec<Value> = serde_json::from_str(&locations).unwrap_or_default();
-            let mut starts = vec![(0, first)];
-            if len > 1000 {
-                starts.push(((len / 2).saturating_sub(500), middle));
-                starts.push((len.saturating_sub(1000), last));
-            }
-            starts.sort_by_key(|s| s.0);
-            starts.dedup_by_key(|s| s.0);
-            let samples = starts
-                .into_iter()
-                .filter_map(|(start, text)| {
-                    if text.trim().is_empty() {
-                        return None;
-                    }
-                    let location = loc
-                        .iter()
-                        .find(|l| {
-                            let lo = l["start"].as_u64().unwrap_or(1).saturating_sub(1) as usize;
-                            let n = l["length"].as_u64().unwrap_or(0) as usize;
-                            lo <= start && start < lo + n
-                        })
-                        .cloned()
-                        .unwrap_or(Value::Null);
-                    let text = if let Some(n) = location["length"].as_u64() {
-                        let lo = location["start"].as_u64().unwrap_or(1).saturating_sub(1) as usize;
-                        text.chars()
-                            .take((lo + n as usize).saturating_sub(start))
-                            .collect()
-                    } else {
-                        text
-                    };
-                    Some(Sample {
-                        start,
-                        text,
-                        location,
-                    })
-                })
-                .collect::<Vec<_>>();
-            if !samples.is_empty() {
-                out.push(Work {
-                    id,
-                    name,
-                    stamp,
-                    samples,
-                    reuse: None,
-                });
-            }
-        }
-        Ok(out)
-    }
     fn semantic_stamps(&self) -> Result<HashMap<String, String>> {
+        self.semantic_stamps_scoped(&Query::default())
+    }
+    pub(crate) fn semantic_stamps_scoped(&self, q: &Query) -> Result<HashMap<String, String>> {
         if !self.search_enabled()? {
             return Err(err("INDEX_DISABLED", "请先启用正文索引"));
         }
-        let mut st=self.conn.prepare("SELECT f.id,f.revision,f.identity,f.path,d.updated_at,length(d.body),d.locations FROM files f JOIN search.docs d ON d.id=f.id WHERE f.removed_at IS NULL AND f.status='available' AND d.state='done' AND d.parser=3 AND d.revision=f.revision AND d.identity=f.identity AND d.path=f.path AND f.id IN (SELECT DISTINCT file_id FROM semantic.samples) ORDER BY f.added DESC,f.id LIMIT 500").map_err(sql_err)?;
+        let range = crate::filter_spec::FilterSpec::compile(q)?;
+        let mut st=self.conn.prepare(&format!("SELECT f.id,f.revision,f.identity,f.path,d.updated_at,length(d.body),d.locations FROM files f JOIN search.docs d ON d.id=f.id {} AND f.status='available' AND d.state='done' AND d.parser=3 AND d.revision=f.revision AND d.identity=f.identity AND d.path=f.path AND f.id IN (SELECT DISTINCT file_id FROM semantic.samples) ORDER BY f.added DESC,f.id", range.sql)).map_err(sql_err)?;
         let rows = st
-            .query_map([], |r| {
+            .query_map(rusqlite::params_from_iter(range.args.iter()), |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, String>(1)?,
@@ -365,7 +391,10 @@ impl Store {
         Ok(out)
     }
     pub fn semantic_ready(&self, c: &Config) -> Result<usize> {
-        let current = self.semantic_stamps()?;
+        self.semantic_ready_scoped(c, &Query::default())
+    }
+    pub fn semantic_ready_scoped(&self, c: &Config, q: &Query) -> Result<usize> {
+        let current = self.semantic_stamps_scoped(q)?;
         let mut st = self
             .conn
             .prepare("SELECT DISTINCT file_id,stamp FROM semantic.samples WHERE model_key=?")
@@ -395,112 +424,26 @@ impl Store {
         ids: Option<&[String]>,
         mode: &str,
     ) -> Result<(Value, Vec<Work>, Config)> {
-        if !["missing", "update", "rebuild"].contains(&mode) {
-            return Err(err("INVALID_INPUT", "语义处理方式无效"));
-        }
-        let c = self.semantic_config()?;
-        if !c.enabled {
-            return Err(err("SEMANTIC_DISABLED", "请先配置并启用语义检索"));
-        }
-        let all = self.semantic_work(ids)?;
-        let mk = c.stamp();
-        let mut todo = vec![];
-        let mut cached = 0;
-        for mut w in all {
-            let n:i64=self.conn.query_row("SELECT COUNT(*) FROM semantic.samples WHERE file_id=? AND stamp=? AND model_key=?",params![w.id,w.stamp,mk],|r|r.get(0)).map_err(sql_err)?;
-            let exists: i64 = self
-                .conn
-                .query_row(
-                    "SELECT COUNT(*) FROM semantic.samples WHERE file_id=? AND model_key=?",
-                    params![w.id, mk],
-                    |r| r.get(0),
-                )
-                .map_err(sql_err)?;
-            if mode != "rebuild"
-                && (n == w.samples.len() as i64 || (mode == "missing" && exists > 0))
-            {
-                cached += 1;
-            } else {
-                if mode != "rebuild" {
-                    w.reuse = self.semantic_reuse(&w, &c)?;
-                }
-                todo.push(w);
-            }
-        }
-        let pending = todo.len();
-        let mut requests = 0;
-        todo.retain(|w| {
-            if w.reuse.is_some() {
-                true
-            } else if requests < c.max_requests {
-                requests += 1;
-                true
-            } else {
-                false
-            }
-        });
-        let count: i64 = self
-            .conn
-            .query_row(
-                "SELECT COUNT(DISTINCT file_id) FROM semantic.samples",
-                [],
-                |r| r.get(0),
-            )
-            .map_err(sql_err)?;
-        if count as usize
-            + todo
-                .iter()
-                .filter(|w| {
-                    self.conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM semantic.samples WHERE file_id=?",
-                            [&w.id],
-                            |r| r.get::<_, i64>(0),
-                        )
-                        .unwrap_or(0)
-                        == 0
-                })
-                .count()
-            > MAX_FILES
-        {
-            return Err(err(
-                "SEMANTIC_LIMIT",
-                "语义缓存最多 500 个文件，请清理旧缓存后重新建立",
-            ));
-        }
-        let info = json!({"files":todo.iter().map(|w|json!({"id":w.id,"name":w.name,"stamp":w.stamp,"sampleFingerprint":sha(&json!(w.samples).to_string()),"characters":w.samples.iter().map(|s|s.text.chars().count()).sum::<usize>(),"samples":w.samples.len()})).collect::<Vec<_>>(),"mode":mode,"cached":cached,"pending":pending,"requests":requests,"reuse":todo.iter().filter(|w|w.reuse.is_some()).count(),"total":todo.len(),"model":c.model,"endpoint":c.endpoint,"modelKey":mk,"selection":ids});
-        let mut p = info.clone();
-        p["fingerprint"] = json!(sha(&info.to_string()));
-        Ok((p, todo, c))
+        crate::semantic_batches::plan(self, ids, mode)
     }
-    fn semantic_reuse(&self, w: &Work, c: &Config) -> Result<Option<Vec<Vec<f32>>>> {
-        let mut st = self.conn.prepare("SELECT text,vector FROM semantic.samples WHERE file_id=? AND model_key=? ORDER BY slot").map_err(sql_err)?;
-        let rows = st
-            .query_map(params![w.id, c.stamp()], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+    pub fn semantic_prepare_reuse(&self, w: &mut Work, c: &Config) -> Result<()> {
+        w.cached_vectors = w
+            .samples
+            .iter()
+            .map(|s| {
+                if w.force {
+                    if w.resume {
+                        crate::semantic_batches::staged_vector(self, w, c, &s.text)
+                    } else {
+                        Ok(None)
+                    }
+                } else {
+                    crate::embedding_store::cached(self, c, &s.text)
+                }
             })
-            .map_err(sql_err)?;
-        let old = rows
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .map_err(sql_err)?;
-        if old.len() != w.samples.len() {
-            return Ok(None);
-        }
-        let mut vectors = vec![];
-        for ((text, encoded), sample) in old.iter().zip(&w.samples) {
-            if text != &sample.text {
-                return Ok(None);
-            }
-            let vector: Vec<f32> = match serde_json::from_str(encoded) {
-                Ok(v) => v,
-                Err(_) => return Ok(None),
-            };
-            match normalized(&vector) {
-                Ok(v) => vectors.push(v),
-                Err(_) => return Ok(None),
-            }
-        }
-        Ok(Some(vectors))
+            .collect::<Result<_>>()?;
+        w.reuse = w.cached_vectors.iter().cloned().collect::<Option<Vec<_>>>();
+        Ok(())
     }
     pub fn semantic_enqueue(&self, id: &str, batch: &str) -> Result<()> {
         self.conn.execute("INSERT OR IGNORE INTO semantic.queue(file_id,batch,created) VALUES(?,?,strftime('%s','now'))",params![id,batch]).map_err(sql_err)?;
@@ -541,8 +484,8 @@ impl Store {
             let cached: Option<(String, String)> = self
                 .conn
                 .query_row(
-                    "SELECT stamp,model_key FROM semantic.samples WHERE file_id=? LIMIT 1",
-                    [&id],
+                    "SELECT stamp,model_key FROM semantic.samples WHERE file_id=? ORDER BY model_key=? DESC LIMIT 1",
+                    params![id,config.stamp()],
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()
@@ -557,8 +500,15 @@ impl Store {
                 "empty"
             } else if indexed.as_deref() != Some("done") || !fresh {
                 "indexing"
-            } else if ["running", "waiting", "failed", "interrupted", "cancelled"]
-                .contains(&task.as_str())
+            } else if [
+                "running",
+                "waiting",
+                "failed",
+                "interrupted",
+                "cancelled",
+                "partial",
+            ]
+            .contains(&task.as_str())
             {
                 task.as_str()
             } else if let Some((stamp, model)) = &cached {
@@ -584,11 +534,19 @@ impl Store {
     }
     pub fn semantic_status(&self) -> Result<Value> {
         let config = self.semantic_config()?;
-        let(count,bytes):(i64,i64)=self.conn.query_row("SELECT COUNT(DISTINCT file_id),COALESCE(SUM(length(vector)+length(text)*4),0) FROM semantic.samples",[],|r|Ok((r.get(0)?,r.get(1)?))).map_err(sql_err)?;
+        let count: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(DISTINCT file_id) FROM semantic.samples",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(sql_err)?;
+        let bytes = crate::embedding_store::payload_bytes(&self.conn)?;
         let task:Value=self.conn.query_row("SELECT state,requested,completed,failed,error FROM semantic.control WHERE id=1",[],|r|Ok(json!({"state":r.get::<_,String>(0)?,"requested":r.get::<_,i64>(1)?,"completed":r.get::<_,i64>(2)?,"failed":r.get::<_,i64>(3)?,"error":r.get::<_,String>(4)?}))).map_err(sql_err)?;
         let eligible:i64=self.conn.query_row("SELECT COUNT(*) FROM search.docs d JOIN files f ON f.id=d.id WHERE f.removed_at IS NULL AND f.status='available' AND d.state='done' AND d.parser=3 AND d.revision=f.revision AND d.identity=f.identity AND d.path=f.path",[],|r|r.get(0)).map_err(sql_err)?;
         Ok(
-            json!({"config":config,"hasKey":self.root.join("semantic-key.dpapi").is_file(),"files":count,"ready":if config.enabled {self.semantic_ready(&config).unwrap_or(0)} else{0},"bytes":bytes,"eligible":eligible,"maxFiles":MAX_FILES,"maxDimension":MAX_DIM,"budget":CACHE_BUDGET,"diskBytes":(["index.sqlite","index.sqlite-wal","index.sqlite-shm"].iter().filter_map(|n|std::fs::metadata(self.root.join("cache/semantic").join(n)).ok()).map(|m|m.len()).sum::<u64>()),"task":task}),
+            json!({"config":config,"hasKey":self.root.join("semantic-key.dpapi").is_file(),"files":count,"ready":if config.enabled {self.semantic_ready(&config).unwrap_or(0)} else{0},"bytes":bytes,"eligible":eligible,"maxFiles":null,"selectionLimit":MAX_FILES,"maxDimension":MAX_DIM,"budget":CACHE_BUDGET,"diskBytes":(["index.sqlite","index.sqlite-wal","index.sqlite-shm"].iter().filter_map(|n|std::fs::metadata(self.root.join("cache/semantic").join(n)).ok()).map(|m|m.len()).sum::<u64>()),"task":task,"storage":crate::embedding_store::status(self)?,"coverage":self.semantic_batch_status()?}),
         )
     }
     pub fn semantic_begin(&self) -> Result<i64> {
@@ -601,7 +559,7 @@ impl Store {
             )
             .map_err(sql_err)
     }
-    fn semantic_stamp_for(&self, id: &str) -> Result<Option<String>> {
+    pub(crate) fn semantic_stamp_for(&self, id: &str) -> Result<Option<String>> {
         let row:Option<(String,String,String,i64,i64,String)> = self.conn.query_row("SELECT f.revision,f.identity,f.path,d.updated_at,length(d.body),d.locations FROM files f JOIN search.docs d ON d.id=f.id WHERE f.id=? AND f.removed_at IS NULL AND f.status='available' AND d.state='done' AND d.parser=3 AND d.revision=f.revision AND d.identity=f.identity AND d.path=f.path",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?))).optional().map_err(sql_err)?;
         Ok(
             row.map(|(revision, identity, path, updated, len, locations)| {
@@ -638,7 +596,10 @@ impl Store {
         {
             return Ok(false);
         }
-        if vectors.len() != w.samples.len() {
+        if vectors.is_empty()
+            || w.samples.len() > crate::semantic_batches::MAX_PROJECTION_CHUNKS
+            || vectors.len() != w.samples.len()
+        {
             return Err(err("SEMANTIC_RESPONSE", "向量数量不一致"));
         }
         let checked: Vec<Vec<f32>> = vectors
@@ -648,23 +609,17 @@ impl Store {
         if checked.iter().any(|v| v.len() != checked[0].len()) {
             return Err(err("SEMANTIC_DIMENSION", "向量维数不一致"));
         }
-        let encoded: Vec<String> = checked.iter().map(|v| json!(v).to_string()).collect();
-        let used:i64=self.conn.query_row("SELECT COALESCE(SUM(length(vector)+length(text)*4),0) FROM semantic.samples WHERE file_id<>?",[&w.id],|r|r.get(0)).map_err(sql_err)?;
-        let additional: usize = encoded.iter().map(String::len).sum::<usize>()
-            + w.samples
-                .iter()
-                .map(|s| s.text.chars().count() * 4)
-                .sum::<usize>();
-        if used + additional as i64 > CACHE_BUDGET {
-            return Err(err(
-                "SEMANTIC_LIMIT",
-                "语义缓存达到 32 MiB 内容预算，请清理缓存",
-            ));
-        }
         let tx = self.conn.transaction().map_err(sql_err)?;
-        tx.execute("DELETE FROM semantic.samples WHERE file_id=?", [&w.id])
-            .map_err(sql_err)?;
-        for (i, (sample, vector)) in w.samples.iter().zip(encoded).enumerate() {
+        let space = crate::embedding_store::ensure_space(&tx, &c.stamp(), checked[0].len())?;
+        tx.execute(
+            "DELETE FROM semantic.samples WHERE file_id=? AND model_key=?",
+            params![w.id, c.stamp()],
+        )
+        .map_err(sql_err)?;
+        for (i, (sample, vector)) in w.samples.iter().zip(checked).enumerate() {
+            let hash = crate::embedding_store::hash(&sample.text);
+            let bytes = crate::embedding_store::encode(&vector)?;
+            tx.execute("INSERT INTO semantic.embeddings VALUES(?,?,?,?,1,?) ON CONFLICT(chunk_hash,model_space_id) DO UPDATE SET vector=excluded.vector",params![hash,space,bytes,vector.len() as i64,crate::embedding_store::ENCODER]).map_err(sql_err)?;
             tx.execute(
                 "INSERT INTO semantic.samples VALUES(?,?,?,?,?,?,?,?,?)",
                 params![
@@ -675,64 +630,57 @@ impl Store {
                     sample.start as i64,
                     sample.text,
                     sample.location.to_string(),
-                    vector,
-                    vectors[i].len() as i64
+                    hash,
+                    space
                 ],
             )
             .map_err(sql_err)?;
         }
         tx.execute(
+            "DELETE FROM semantic.staged WHERE file_id=? AND model_key=?",
+            params![w.id, c.stamp()],
+        )
+        .map_err(sql_err)?;
+        tx.execute("UPDATE semantic.run_files SET completed=expected,state='complete' WHERE generation=? AND file_id=?",params![generation,w.id]).map_err(sql_err)?;
+        tx.execute("INSERT INTO semantic.coverage VALUES(?,?,?,?,?,'complete',?) ON CONFLICT(file_id,model_key) DO UPDATE SET stamp=excluded.stamp,projection=excluded.projection,expected=excluded.expected,state='complete',generation=excluded.generation",params![w.id,c.stamp(),w.stamp,crate::semantic_batches::projection(c),w.samples.len() as i64,generation]).map_err(sql_err)?;
+        tx.execute(
             "UPDATE semantic.control SET completed=completed+1 WHERE id=1",
             [],
         )
         .map_err(sql_err)?;
+        if crate::embedding_store::payload_bytes(&tx)? > CACHE_BUDGET {
+            return Err(err(
+                "SEMANTIC_LIMIT",
+                "语义缓存达到 32 MiB 内容预算，请清理缓存",
+            ));
+        }
         tx.commit().map_err(sql_err)?;
         Ok(true)
     }
     pub fn semantic_rank(&self, c: &Config, vector: &[f32]) -> Result<Vec<Hit>> {
-        let current = self.semantic_stamps()?;
-        let mut st=self.conn.prepare("SELECT file_id,stamp,start,text,location,vector FROM semantic.samples WHERE model_key=? LIMIT 1500").map_err(sql_err)?;
-        let rows = st
-            .query_map([c.stamp()], |r| {
-                Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, i64>(2)?,
-                    r.get::<_, String>(3)?,
-                    r.get::<_, String>(4)?,
-                    r.get::<_, String>(5)?,
-                ))
-            })
-            .map_err(sql_err)?;
+        self.semantic_rank_scoped(c, vector, &Query::default())
+    }
+    pub fn semantic_rank_scoped(&self, c: &Config, vector: &[f32], q: &Query) -> Result<Vec<Hit>> {
+        let vector = normalized(vector)?;
+        let current = self.semantic_stamps_scoped(q)?;
+        let matrix = crate::embedding_store::matrix(self, c, q, &current, vector.len())?;
         let mut best: HashMap<String, Hit> = HashMap::new();
-        for row in rows {
-            let (id, stamp, start, text, location, raw) = row.map_err(sql_err)?;
-            if current.get(&id) != Some(&stamp) {
-                continue;
-            }
-            let v: Vec<f32> = serde_json::from_str(&raw)
-                .map_err(|_| err("SEMANTIC_CACHE", "语义缓存损坏，请清理后重建"))?;
-            let v = normalized(&v)?;
-            if v.len() != vector.len() {
-                return Err(err(
-                    "SEMANTIC_DIMENSION",
-                    "模型向量维数变化，请清理缓存后重建",
-                ));
-            }
-            let score: f32 = v.iter().zip(vector).map(|(a, b)| a * b).sum();
+        for row in &matrix.rows {
+            let v = &matrix.values[row.vector_offset..row.vector_offset + matrix.dimension];
+            let score: f32 = v.iter().zip(&vector).map(|(a, b)| a * b).sum();
             if !score.is_finite() || score < c.min_similarity {
                 continue;
             }
             let hit = Hit {
-                id: id.clone(),
-                stamp,
+                id: row.id.clone(),
+                stamp: row.stamp.clone(),
                 score: score.clamp(-1., 1.),
-                snippet: text.chars().take(180).collect(),
-                location: serde_json::from_str(&location).unwrap_or(Value::Null),
-                start,
+                snippet: row.text.clone(),
+                location: row.location.clone(),
+                start: row.start,
             };
-            if best.get(&id).is_none_or(|old| old.score < hit.score) {
-                best.insert(id, hit);
+            if best.get(&row.id).is_none_or(|old| old.score < hit.score) {
+                best.insert(row.id.clone(), hit);
             }
         }
         let mut hits: Vec<_> = best.into_values().collect();
@@ -744,7 +692,7 @@ impl Store {
         if !c.enabled {
             return Err(err("SEMANTIC_DISABLED", "语义检索已关闭"));
         }
-        let current = self.semantic_stamps()?;
+        let current = self.semantic_stamps_scoped(q)?;
         let valid: Vec<_> = hits
             .iter()
             .filter(|h| {
@@ -758,7 +706,13 @@ impl Store {
         } else {
             filtered.text.clear();
             filtered.search_mode = "metadata".into();
-            filtered.ranked_ids = Some(valid.iter().map(|h| h.id.clone()).collect());
+            filtered.ranked_ids = Some(
+                valid
+                    .iter()
+                    .filter(|h| q.ranked_ids.as_ref().is_none_or(|ids| ids.contains(&h.id)))
+                    .map(|h| h.id.clone())
+                    .collect(),
+            );
         }
         let mut value = self.query(&filtered)?;
         let map: HashMap<_, _> = valid.iter().map(|h| (&h.id, *h)).collect();
@@ -769,7 +723,27 @@ impl Store {
             if let Some(h) = f["id"].as_str().and_then(|id| map.get(&id.to_owned())) {
                 let fallback = format!("正文第 {} 字符起", h.start + 1);
                 let label = h.location["label"].as_str().unwrap_or(&fallback);
-                f["contentMatch"] = json!({"snippet":h.snippet,"queryText":q.text,"source":format!("语义相关 · {}",label),"location":h.location,"characterOffset":h.start,"coverage":"每文件最多 3 个 1000 字符样本；相似度不是确定命中","encoding":"本地正文索引","truncated":true,"semantic":true,"score":h.score});
+                let anchor = self
+                    .file_metadata(&h.id)
+                    .and_then(|file| self.sample_anchor(&file, h.start, &h.snippet))
+                    .ok();
+                let snippet = anchor
+                    .as_ref()
+                    .map(|a| a.quote.as_str())
+                    .unwrap_or(&h.snippet);
+                // Old or inconsistent cache samples remain approximate evidence;
+                // they must not advertise a verified page or cell jump.
+                let location = anchor
+                    .as_ref()
+                    .map(|_| h.location.clone())
+                    .unwrap_or(Value::Null);
+                let full:bool=self.conn.query_row("SELECT count(*)>0 FROM semantic.coverage WHERE file_id=? AND model_key=? AND stamp=? AND projection=? AND state='complete'",params![h.id,c.stamp(),h.stamp,crate::semantic_batches::projection(&c)],|r|r.get(0)).map_err(sql_err)?;
+                let coverage = if full {
+                    "当前已提取结构片段的向量；相似度不是确定命中"
+                } else {
+                    "已有样本向量；当前片段覆盖尚未完成"
+                };
+                f["contentMatch"] = json!({"snippet":snippet,"queryText":q.text,"source":format!("语义相关 · {}",if anchor.is_some(){label}else{"正文样本（位置未验证）"}),"location":location,"anchor":anchor,"characterOffset":h.start,"coverage":coverage,"encoding":"本地正文索引","truncated":true,"semantic":true,"score":h.score});
                 if !f["searchMatch"].is_object() {
                     f["searchMatch"] = json!({"queryText":q.text,"sources":[]});
                 }
@@ -909,10 +883,10 @@ pub fn embed(c: &Config, key: &str, inputs: &[String]) -> Result<Vec<Vec<f32>>> 
         return Err(err("SEMANTIC_DISABLED", "语义检索未启用"));
     }
     if inputs.is_empty()
-        || inputs.len() > 3
+        || inputs.len() > c.batch_size
         || inputs
             .iter()
-            .any(|s| s.trim().is_empty() || s.chars().count() > 1000)
+            .any(|s| s.trim().is_empty() || s.chars().count() > c.max_input_characters)
     {
         return Err(err("SEMANTIC_LIMIT", "请求片段数量或文字超限"));
     }
@@ -1000,6 +974,227 @@ mod tests {
         }
     }
     #[test]
+    fn blob_partial_and_cross_file_reuse_only_sends_missing_inputs() {
+        let mut f = F::new();
+        let body = format!(
+            "{}\n\n{}\n\n{}",
+            "A".repeat(700),
+            "B".repeat(700),
+            "C".repeat(700)
+        );
+        let a = f.add("original.txt", &body);
+        f.enable();
+        f.cache(&a, vec![1., 0.]);
+        let b = f.add("copy.txt", &body);
+        let (plan, works, c) = f.s.semantic_plan_for(Some(&[b.clone()])).unwrap();
+        assert_eq!(plan["requests"], 0);
+        assert_eq!(plan["reuse"], 1);
+        assert!(works[0].inputs().is_empty());
+        let g = f.s.semantic_begin().unwrap();
+        assert!(f
+            .s
+            .semantic_commit(&works[0], &c, g, &works[0].complete(&[], &[]).unwrap())
+            .unwrap());
+        assert_eq!(crate::embedding_store::status(&f.s).unwrap()["vectors"], 3);
+        fs::write(
+            f.d.path().join("copy.txt"),
+            format!(
+                "{}\n\n{}\n\n{}",
+                "A".repeat(700),
+                "D".repeat(700),
+                "C".repeat(700)
+            ),
+        )
+        .unwrap();
+        f.s.refresh_metadata(&b).unwrap();
+        while let Some(w) = f.s.search_next().unwrap() {
+            f.s.search_commit(&w, search::read(&w)).unwrap();
+        }
+        let (plan, works, c) = f.s.semantic_plan_for(Some(&[b.clone()])).unwrap();
+        assert_eq!(plan["requests"], 1);
+        assert_eq!(plan["reusedSamples"], 2);
+        let inputs = works[0].inputs();
+        assert_eq!(inputs, vec!["\n".to_string() + &"D".repeat(700)]);
+        let vectors = works[0].complete(&inputs, &[vec![0., 1.]]).unwrap();
+        assert_eq!(vectors, vec![vec![1., 0.], vec![0., 1.], vec![1., 0.]]);
+        let g = f.s.semantic_begin().unwrap();
+        assert!(f.s.semantic_commit(&works[0], &c, g, &vectors).unwrap());
+        assert_eq!(crate::embedding_store::status(&f.s).unwrap()["vectors"], 4);
+        let kind: String =
+            f.s.conn
+                .query_row(
+                    "SELECT typeof(vector) FROM semantic.embeddings LIMIT 1",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+        assert_eq!(kind, "blob");
+    }
+    #[test]
+    fn blob_same_batch_duplicate_hashes_respect_request_budget() {
+        let mut f = F::new();
+        f.add("one.txt", "重复输入");
+        f.add("two.txt", "重复输入");
+        f.enable();
+        let mut c = f.s.semantic_config().unwrap();
+        c.max_requests = 1;
+        f.s.semantic_save(&json!({"config":c,"consent":true}))
+            .unwrap();
+        let (p, works, c) = f.s.semantic_plan().unwrap();
+        assert_eq!(p["requests"], 1);
+        assert_eq!(works.len(), 2);
+        let g = f.s.semantic_begin().unwrap();
+        let mut requests = 0;
+        for mut w in works {
+            f.s.semantic_prepare_reuse(&mut w, &c).unwrap();
+            let inputs = w.inputs();
+            requests += usize::from(!inputs.is_empty());
+            let v = w
+                .complete(&inputs, &vec![vec![1., 0.]; inputs.len()])
+                .unwrap();
+            assert!(f.s.semantic_commit(&w, &c, g, &v).unwrap());
+        }
+        assert_eq!(requests, 1);
+        assert_eq!(crate::embedding_store::status(&f.s).unwrap()["vectors"], 1);
+        assert_eq!(f.s.semantic_ready(&c).unwrap(), 2);
+    }
+    #[test]
+    fn blob_spaces_isolate_versions_preprocessing_and_dimensions() {
+        let mut f = F::new();
+        let id = f.add("model.txt", "同一个片段");
+        f.enable();
+        f.cache(&id, vec![1., 0.]);
+        let original = f.s.semantic_config().unwrap();
+        for axis in 0..4 {
+            let mut c = original.clone();
+            match axis {
+                0 => c.endpoint = "http://127.0.0.1:9998/v1".into(),
+                1 => c.model = "other".into(),
+                2 => c.model_revision = "revision-2".into(),
+                _ => c.encoder_version = "preprocessing-2".into(),
+            };
+            assert_ne!(c.stamp(), original.stamp());
+            f.s.semantic_save(&json!({"config":c,"consent":true}))
+                .unwrap();
+            let (p, w, c) = f.s.semantic_plan_for(Some(&[id.clone()])).unwrap();
+            assert_eq!(p["requests"], 1);
+            assert!(w[0].reuse.is_none());
+            let g = f.s.semantic_begin().unwrap();
+            assert!(f.s.semantic_commit(&w[0], &c, g, &[vec![0., 1.]]).unwrap());
+            assert_eq!(f.s.semantic_rank(&c, &[1., 0.]).unwrap().len(), 0);
+        }
+        f.s.semantic_save(&json!({"config":original,"consent":true}))
+            .unwrap();
+        assert_eq!(
+            f.s.semantic_plan_for(Some(&[id.clone()])).unwrap().0["requests"],
+            0
+        );
+        assert_eq!(f.s.semantic_rank(&original, &[1., 0.]).unwrap().len(), 1);
+        let (_, w, c) =
+            f.s.semantic_plan_mode(Some(&[id.clone()]), "rebuild")
+                .unwrap();
+        let g = f.s.semantic_begin().unwrap();
+        assert!(f
+            .s
+            .semantic_commit(&w[0], &c, g, &[vec![1., 0., 0.]])
+            .unwrap_err()
+            .starts_with("SEMANTIC_DIMENSION:"));
+        assert_eq!(f.s.semantic_rank(&original, &[1., 0.]).unwrap().len(), 1);
+        assert!(f
+            .s
+            .semantic_rank(&original, &[1., 0., 0.])
+            .err()
+            .unwrap()
+            .starts_with("SEMANTIC_DIMENSION:"));
+        assert_eq!(
+            crate::embedding_store::status(&f.s).unwrap()["modelSpaces"],
+            5
+        );
+    }
+    #[test]
+    fn blob_matrix_reuses_contiguous_values_and_observes_external_writes() {
+        let mut f = F::new();
+        let id = f.add("matrix.txt", "连续数组");
+        f.enable();
+        f.cache(&id, vec![1., 0.]);
+        let c = f.s.semantic_config().unwrap();
+        f.s.semantic_rank(&c, &[1., 0.]).unwrap();
+        f.s.semantic_rank(&c, &[0., 1.]).unwrap();
+        assert_eq!(f.s.embedding_cache.loads.get(), 1);
+        let other =
+            rusqlite::Connection::open(f.s.root.join("cache/semantic/index.sqlite")).unwrap();
+        other
+            .execute(
+                "UPDATE embeddings SET vector=?",
+                [crate::embedding_store::encode(&[0., 1.]).unwrap()],
+            )
+            .unwrap();
+        assert_eq!(f.s.semantic_rank(&c, &[1., 0.]).unwrap().len(), 0);
+        assert_eq!(f.s.embedding_cache.loads.get(), 2);
+        assert_eq!(f.s.semantic_rank(&c, &[0., 1.]).unwrap()[0].id, id);
+        assert_eq!(f.s.embedding_cache.loads.get(), 2);
+        f.s.semantic_clear().unwrap();
+        assert!(f.s.embedding_cache.matrix.borrow().is_none());
+    }
+    #[test]
+    fn blob_legacy_json_migrates_locally_and_rejects_invalid_rows() {
+        let mut f = F::new();
+        let id = f.add("legacy.txt", "旧向量兼容");
+        f.enable();
+        f.cache(&id, vec![1., 0.]);
+        let config = f.s.semantic_config().unwrap();
+        f.s.conn.execute_batch("ALTER TABLE semantic.samples RENAME TO new_samples;
+            CREATE TABLE semantic.samples(file_id TEXT NOT NULL,stamp TEXT NOT NULL,model_key TEXT NOT NULL,slot INTEGER NOT NULL,start INTEGER NOT NULL,text TEXT NOT NULL,location TEXT NOT NULL,vector TEXT NOT NULL,dim INTEGER NOT NULL,PRIMARY KEY(file_id,slot));
+            INSERT INTO semantic.samples SELECT file_id,stamp,model_key,slot,start,text,location,'[3,4]',2 FROM semantic.new_samples;
+            INSERT INTO semantic.samples SELECT file_id||'-bad',stamp,model_key,slot,start,text,location,'broken',2 FROM semantic.new_samples;
+            DROP TABLE semantic.new_samples;DROP TABLE semantic.embeddings;DROP TABLE semantic.spaces;DROP TABLE semantic.embedding_meta;").unwrap();
+        let root = f.s.root.clone();
+        drop(f.s);
+        f.s = Store::open(&root).unwrap();
+        let storage = crate::embedding_store::status(&f.s).unwrap();
+        assert_eq!(storage["format"], 2);
+        assert_eq!(storage["migrated"], 1);
+        assert_eq!(storage["rejectedLegacyRows"], 1);
+        assert_eq!(f.s.semantic_ready(&config).unwrap(), 1);
+        assert_eq!(
+            f.s.semantic_plan_for(Some(&[id.clone()])).unwrap().0["requests"],
+            0
+        );
+        assert_eq!(f.s.semantic_rank(&config, &[0.6, 0.8]).unwrap()[0].id, id);
+        let root = f.s.root.clone();
+        drop(f.s);
+        f.s = Store::open(&root).unwrap();
+        assert_eq!(crate::embedding_store::status(&f.s).unwrap()["migrated"], 1);
+        assert_eq!(f.s.semantic_status().unwrap()["task"]["requested"], 0);
+    }
+    #[test]
+    fn blob_payload_budget_rolls_back_without_losing_current_vectors() {
+        let mut f = F::new();
+        let a = f.add("retained.txt", "旧向量");
+        f.enable();
+        f.cache(&a, vec![1., 0.]);
+        let b = f.add("budget.txt", "新增向量");
+        let (_, w, c) = f.s.semantic_plan_for(Some(&[b.clone()])).unwrap();
+        f.s.conn.execute("INSERT INTO semantic.embeddings SELECT 'unreferenced',id,zeroblob(?),2,1,encoder_version FROM semantic.spaces LIMIT 1",[CACHE_BUDGET]).unwrap();
+        let g = f.s.semantic_begin().unwrap();
+        assert!(f
+            .s
+            .semantic_commit(&w[0], &c, g, &[vec![1., 0.]])
+            .unwrap_err()
+            .starts_with("SEMANTIC_LIMIT:"));
+        assert_eq!(f.s.semantic_ready(&c).unwrap(), 1);
+        assert_eq!(f.s.semantic_rank(&c, &[1., 0.]).unwrap()[0].id, a);
+        let new: i64 =
+            f.s.conn
+                .query_row(
+                    "SELECT count(*) FROM semantic.samples WHERE file_id=?",
+                    [b],
+                    |r| r.get(0),
+                )
+                .unwrap();
+        assert_eq!(new, 0);
+    }
+    #[test]
     fn unchanged_sample_reuses_vectors_after_index_timestamp_changes() {
         let mut f = F::new();
         let id = f.add("same.txt", "学习资料");
@@ -1044,7 +1239,7 @@ mod tests {
         let (missing, _, _) =
             f.s.semantic_plan_mode(Some(&[id.clone()]), "missing")
                 .unwrap();
-        assert_eq!(missing["total"], 0);
+        assert_eq!(missing["total"], 1);
         let (force, w, _) = f.s.semantic_plan_mode(Some(&[id]), "rebuild").unwrap();
         assert_eq!(force["requests"], 1);
         assert!(w[0].reuse.is_none());
@@ -1136,7 +1331,7 @@ mod tests {
             .unwrap());
         f.s.conn
             .execute(
-                "UPDATE semantic.samples SET vector='[0,0]' WHERE file_id=?",
+                "UPDATE semantic.embeddings SET vector=zeroblob(dimension*4) WHERE chunk_hash IN (SELECT chunk_hash FROM semantic.samples WHERE file_id=?)",
                 [&id],
             )
             .unwrap();

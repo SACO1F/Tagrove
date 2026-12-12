@@ -1,0 +1,143 @@
+.scheme {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.scheme-body {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  min-width: 0;
+  display: grid;
+  gap: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel, var(--bg));
+}
+.scheme-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.scheme-row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.scheme-row > .button {
+  white-space: normal;
+}
+.scheme-row .glide-select {
+  max-width: min(100%, 30rem);
+}
+.scheme-summary,
+.scheme-tabs {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.scheme-tabs .button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.scheme-page {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.scheme-page h4 {
+  margin: 0;
+}
+.scheme :is(p, dd) {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.scheme :is(strong, span, label, summary) {
+  overflow-wrap: anywhere;
+}
+.scheme-list {
+  display: grid;
+  gap: 0;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.scheme-list > li {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  min-width: 0;
+}
+.scheme-list p {
+  margin-top: 4px;
+}
+.scheme-links {
+  padding-inline-start: 1.25em;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.scheme-form {
+  display: grid;
+  gap: 9px;
+  padding: 10px 0;
+  max-width: min(100%, 44rem);
+}
+.scheme-form :is(input:not([type="checkbox"]), textarea) {
+  width: 100%;
+  box-sizing: border-box;
+}
+.scheme-picks {
+  display: grid;
+  gap: 7px;
+  max-height: 12rem;
+  overflow: auto;
+  padding: 6px;
+}
+details:not([open]) > .scheme-picks {
+  display: none;
+}
+.board-workspace .scheme-check,
+.scheme-check {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding-block: 3px;
+  cursor: pointer;
+}
+.scheme-check input[type="checkbox"] {
+  margin: 2px 0 0;
+  flex: 0 0 16px;
+  inline-size: 16px;
+  block-size: 16px;
+  accent-color: var(--accent);
+}
+.board-workspace .scheme-check input[type="checkbox"] {
+  padding: 0;
+}
+.scheme-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 14px;
+  margin: 8px 0 0;
+}
+.scheme-values dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+}
+.scheme-values dd {
+  color: var(--ink);
+}
+.scheme-conflict {
+  color: var(--danger);
+}
+@container (max-width: 480px) {
+  .scheme-values {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.scheme-differences {
+  container-type: inline-size;
+}

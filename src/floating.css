@@ -168,7 +168,7 @@
   background: #ffffff40;
 }
 .palette-chip.chosen {
-  background: color-mix(in srgb, var(--tag-bg) 72%, var(--glass-strong));
+  background: color-mix(in srgb, var(--tag-bg) 72%, var(--panel));
   border-color: color-mix(in srgb, var(--tag-ink) 75%, transparent);
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--tag-ink) 22%, transparent),
@@ -278,22 +278,16 @@
   width: 100%;
   height: 40px;
   border-radius: 12px;
-  background: #ffffff52;
-  border: 1px solid #ffffff88;
+  background: var(--panel);
+  border: 1px solid var(--control-edge);
   color: var(--accent);
-  box-shadow:
-    0 4px 16px #183e2a0d,
-    inset 0 1px 0 #ffffff80;
-  backdrop-filter: blur(16px);
+  box-shadow: var(--control-shadow);
 }
+
 .glass-add:hover:not(:disabled) {
-  background: #ffffff85;
+  background: var(--hover);
 }
-:root[data-theme="dark"] .glass-add {
-  background: #ffffff0d;
-  border-color: #ffffff26;
-  box-shadow: inset 0 1px 0 #ffffff0d;
-}
+
 .floating-assist {
   display: flex;
   align-items: center;

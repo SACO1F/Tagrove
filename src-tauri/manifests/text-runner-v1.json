@@ -1,0 +1,40 @@
+{
+  "executionId": "c4264f8a67f65f4d3a45857647f33be521818143a19b7fbcd0fa202cb6aef1d6",
+  "baseManifestSha256": "66c053a8b6b202a283e948385709595e3890c444a352db4ca782fd30b8be54df",
+  "embeddingSpaceId": "a3db16e2f964b70b39dcef5b648500f2fafea845c6eeda05792b497867963d6e",
+  "protocol": "visual-text-lease/1",
+  "entry": "entry.py",
+  "files": [
+    {
+      "path": "contract.py",
+      "bytes": 4064,
+      "sha256": "7d069f57e532d5fa04e4be4c496c8fb55e16311dc10320ff6d5635d3b801adc0"
+    },
+    {
+      "path": "core.py",
+      "bytes": 3661,
+      "sha256": "fda05b23e824a06c6766cc4ba410582bcc156b3920f522910479ebfcf68e84d1"
+    },
+    {
+      "path": "entry.py",
+      "bytes": 950,
+      "sha256": "42383ae8dfdbd3e734d67c539e04e96cb893746f4e7647cdcf1c18aee23461af"
+    },
+    {
+      "path": "read_guard.py",
+      "bytes": 959,
+      "sha256": "24b9e380dd3268a5263c797579cb23d5c81b79595f2494f309e70aa1f623e2fc"
+    }
+  ],
+  "limits": {
+    "maxRequests": 16,
+    "leaseMs": 60000,
+    "idleMs": 30000,
+    "memoryBytes": 1073741824
+  },
+  "format": 1,
+  "kind": "shiqian-text-runner",
+  "runnerId": "text-lease-v1",
+  "target": "windows-x64",
+  "runtimeDescriptorSha256": "846b73270184527726728890dea1a232a4a3ce7ee8583c0e8e62c64a43ac0d4b"
+}

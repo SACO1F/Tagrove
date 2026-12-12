@@ -128,6 +128,14 @@ fn xml(bytes: &[u8]) -> Result<Node> {
     }
     Ok(stack.pop().unwrap())
 }
+fn has_entry(z: &zip::ZipArchive<File>, path: &str) -> Result<bool> {
+    for name in z.file_names() {
+        if name.map_err(|_| invalid())? == path {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
 fn entry(z: &mut zip::ZipArchive<File>, path: &str, budget: &mut usize) -> Result<Node> {
     let f = z.by_name(path).map_err(|_| invalid())?;
     if f.size() > ENTRY as u64 || f.size() > *budget as u64 {
@@ -280,7 +288,7 @@ fn workbook(z: &mut zip::ZipArchive<File>, budget: &mut usize) -> Result<Workboo
                 })
         })
         .collect();
-    let styles = if z.file_names().any(|n| n == "xl/styles.xml") {
+    let styles = if has_entry(z, "xl/styles.xml")? {
         Some(entry(z, "xl/styles.xml", budget)?)
     } else {
         None
@@ -316,7 +324,7 @@ fn workbook(z: &mut zip::ZipArchive<File>, budget: &mut usize) -> Result<Workboo
         .map(|p| matches!(p.attr("date1904"), "1" | "true"))
         .unwrap_or(false);
     let mut strings = vec![];
-    if z.file_names().any(|n| n == "xl/sharedStrings.xml") {
+    if has_entry(z, "xl/sharedStrings.xml")? {
         let shared = entry(z, "xl/sharedStrings.xml", budget)?;
         let mut items = vec![];
         shared.all("si", &mut items);

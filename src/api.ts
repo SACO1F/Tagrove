@@ -1,6 +1,12 @@
 import { errorMessage } from "./errorMessages";
 import { t, currentLanguage } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
+import type {
+  ContentAnchor,
+  CharacterRange,
+  ContentLocation,
+} from "./search/anchors";
+export type { ContentLocation } from "./search/anchors";
 export interface Tag {
   id: string;
   name: string;
@@ -24,18 +30,8 @@ export function tagSearch(tag: Tag, value: string) {
     n.normalize("NFC").toLocaleLowerCase().includes(key),
   );
 }
-export interface ContentLocation {
-  kind: "word" | "sheet" | "pdf";
-  page?: number;
-  block?: number;
-  tableRow?: number;
-  tableColumn?: number;
-  sheet?: number;
-  row?: number;
-  column?: number;
-  label: string;
-}
 export interface LocalFile {
+  visualMatch?: { score: number; spaceId: string; sourceDigest: string };
   id: string;
   path: string;
   parent: string;
@@ -87,6 +83,16 @@ export interface LocalFile {
     }[];
   };
   contentMatch?: {
+    ocr?: import("./ocr").OcrLine;
+    anchor?: ContentAnchor | null;
+    chunks?: {
+      ordinal: number;
+      body: string;
+      anchor: ContentAnchor;
+      bodyHash: string;
+    }[];
+    characterOffset?: number;
+    snippetRange?: CharacterRange;
     semantic?: boolean;
     score?: number;
     snippet: string;
@@ -118,12 +124,15 @@ export interface Query {
   recursive: boolean;
   from?: number;
   to?: number;
+  dateBasis?: "modified" | "added" | "viewed";
+  dateTimezone?: string;
   sort: string;
   direction: string;
   offset: number;
   limit: number;
 }
 export interface Results {
+  viewHistory?: import("./ViewingHistory").ViewHistory;
   searchWarning?: string;
   localSearch?: { contentEnabled: boolean };
   files: LocalFile[];
@@ -158,8 +167,14 @@ export interface Bootstrap {
     details?: boolean;
     galleryColumns?: number;
     showColumnControls?: boolean;
+    previewPreload?: boolean;
     tagDropTilt?: boolean;
     sidebarCollapsed?: boolean;
+    tagIndexCollapsed?: boolean;
+    graphPhysicsControls?: boolean;
+    graphEdgeStyle?: "curve" | "straight";
+    graphSingleFocus?: boolean;
+    visualSearchEnabled?: boolean;
     sidebarWidth?: number;
     inspectorWidth?: number;
     floatingSize?: { width: number; height: number };

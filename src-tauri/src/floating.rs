@@ -293,11 +293,19 @@ pub fn main_show(app: &tauri::AppHandle) -> Result<Value> {
     }
     Ok(json_ok())
 }
+/// A minimized palette is effectively hidden: restore it on the next hotkey press.
+pub fn toggle(app: &tauri::AppHandle, state: &AppState) -> Result<Value> {
+    if visibility(app)["visible"].as_bool() == Some(true) {
+        close(app, state)
+    } else {
+        open(app, state)
+    }
+}
 pub fn close(app: &tauri::AppHandle, state: &AppState) -> Result<Value> {
     save_geometry(app, state);
     state.drag_cancel.store(true, Ordering::Relaxed);
     if let Some(main) = app.get_webview_window("main") {
-        if !main.is_visible().unwrap_or(false) {
+        if !main.is_visible().unwrap_or(false) && app.tray_by_id("desktop-tray").is_none() {
             main_show(app)?;
         }
     }

@@ -1,0 +1,455 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "today-shanghai",
+      "text": "今天修改的 PDF",
+      "anchor": 1792717200000,
+      "timezone": "Asia/Shanghai",
+      "plan": {
+        "version": 1,
+        "rawText": "今天修改的 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1792684800000,
+            "toExclusive": 1792771200000,
+            "timezone": "Asia/Shanghai"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 2,
+            "rule": "date.calendar"
+          },
+          {
+            "start": 2,
+            "end": 5,
+            "rule": "date.basis.modified"
+          },
+          {
+            "start": 6,
+            "end": 9,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "added-shanghai",
+      "text": "今天加入的 PDF",
+      "anchor": 1792717200000,
+      "timezone": "Asia/Shanghai",
+      "plan": {
+        "version": 1,
+        "rawText": "今天加入的 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "added",
+            "from": 1792684800000,
+            "toExclusive": 1792771200000,
+            "timezone": "Asia/Shanghai"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 2,
+            "rule": "date.calendar"
+          },
+          {
+            "start": 2,
+            "end": 5,
+            "rule": "date.basis.added"
+          },
+          {
+            "start": 6,
+            "end": 9,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "year-boundary",
+      "text": "上个月 PDF",
+      "anchor": 1767229200000,
+      "timezone": "Asia/Shanghai",
+      "plan": {
+        "version": 1,
+        "rawText": "上个月 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1764518400000,
+            "toExclusive": 1767196800000,
+            "timezone": "Asia/Shanghai"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 3,
+            "rule": "date.calendar"
+          },
+          {
+            "start": 4,
+            "end": 7,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "leap-february",
+      "text": "上个月 PDF",
+      "anchor": 1710504000000,
+      "timezone": "UTC",
+      "plan": {
+        "version": 1,
+        "rawText": "上个月 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1706745600000,
+            "toExclusive": 1709251200000,
+            "timezone": "UTC"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 3,
+            "rule": "date.calendar"
+          },
+          {
+            "start": 4,
+            "end": 7,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "dst-short",
+      "text": "今天 PDF",
+      "anchor": 1772971200000,
+      "timezone": "America/New_York",
+      "plan": {
+        "version": 1,
+        "rawText": "今天 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1772946000000,
+            "toExclusive": 1773028800000,
+            "timezone": "America/New_York"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 2,
+            "rule": "date.calendar"
+          },
+          {
+            "start": 3,
+            "end": 6,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "dst-long",
+      "text": "今天 PDF",
+      "anchor": 1793534400000,
+      "timezone": "America/New_York",
+      "plan": {
+        "version": 1,
+        "rawText": "今天 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1793505600000,
+            "toExclusive": 1793595600000,
+            "timezone": "America/New_York"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 2,
+            "rule": "date.calendar"
+          },
+          {
+            "start": 3,
+            "end": 6,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "la-calendar",
+      "text": "今天 PDF",
+      "anchor": 1767229200000,
+      "timezone": "America/Los_Angeles",
+      "plan": {
+        "version": 1,
+        "rawText": "今天 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1767168000000,
+            "toExclusive": 1767254400000,
+            "timezone": "America/Los_Angeles"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 2,
+            "rule": "date.calendar"
+          },
+          {
+            "start": 3,
+            "end": 6,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    },
+    {
+      "id": "quarter-offset",
+      "text": "今天 PDF",
+      "anchor": 1792717200000,
+      "timezone": "Asia/Kathmandu",
+      "plan": {
+        "version": 1,
+        "rawText": "今天 PDF",
+        "constraints": {
+          "scope": "all",
+          "kinds": ["pdf"],
+          "includeTagIds": [],
+          "excludeTagIds": [],
+          "tagMode": "all",
+          "status": "",
+          "directory": "",
+          "recursive": false,
+          "sourceHost": "",
+          "captureKind": "",
+          "projectId": null,
+          "date": {
+            "basis": "modified",
+            "from": 1792692900000,
+            "toExclusive": 1792779300000,
+            "timezone": "Asia/Kathmandu"
+          }
+        },
+        "semanticText": "",
+        "interpretedSpans": [
+          {
+            "start": 0,
+            "end": 2,
+            "rule": "date.calendar"
+          },
+          {
+            "start": 3,
+            "end": 6,
+            "rule": "kind"
+          }
+        ],
+        "unresolved": [],
+        "retrieval": "local",
+        "options": {
+          "searchMode": "unified",
+          "searchScope": "",
+          "semanticSession": "",
+          "sort": "relevance",
+          "direction": "desc",
+          "offset": 0,
+          "limit": 100
+        },
+        "interpretation": "spanRules",
+        "remainderStatus": "preserved"
+      }
+    }
+  ]
+}

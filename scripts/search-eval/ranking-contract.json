@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kind": "synthetic candidate-ranking fixture; no model-quality claim",
+  "rrf": { "k": 60, "localWeight": 1, "semanticWeight": 1 },
+  "cases": [
+    { "id": "exact-filename", "split": "development", "local": ["target", "noise"], "strong": ["target"], "semantic": ["noise", "target"], "expected": ["target"] },
+    { "id": "consensus", "split": "development", "local": ["noise", "target"], "strong": [], "semantic": ["target"], "expected": ["target"] },
+    { "id": "semantic-only", "split": "development", "local": [], "strong": [], "semantic": ["target", "noise"], "expected": ["target"] },
+    { "id": "model-disagreement", "split": "development", "local": ["target", "noise"], "strong": [], "semantic": ["noise"], "expected": ["target"] },
+    { "id": "exact-protection", "split": "holdout", "local": ["target", "noise", "extra"], "strong": ["target"], "semantic": ["noise", "extra"], "expected": ["target"] },
+    { "id": "local-only", "split": "holdout", "local": ["target", "noise"], "strong": [], "semantic": [], "expected": ["target"] },
+    { "id": "supplement-relevant", "split": "holdout", "local": ["noise", "other"], "strong": [], "semantic": ["target"], "expected": ["target"] },
+    { "id": "supplement-noise", "split": "holdout", "local": ["target", "other"], "strong": [], "semantic": ["noise", "other"], "expected": ["target"] }
+  ]
+}

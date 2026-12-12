@@ -129,6 +129,10 @@ pub struct Query {
     pub recursive: bool,
     pub from: Option<i64>,
     pub to: Option<i64>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub date_basis: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub date_timezone: String,
     pub sort: String,
     pub direction: String,
     pub offset: usize,

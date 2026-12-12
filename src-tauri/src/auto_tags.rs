@@ -56,6 +56,27 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Older capture builds used an empty sentinel for manual tags. It carries no
+/// AI provenance. Preserve a verified snapshot before canonicalizing only that
+/// exact sentinel; malformed AI records and other malformed JSON still fail.
+pub fn normalize_legacy_manual_metadata(conn: &Connection, root: &Path) -> Result<()> {
+    let count: i64 = conn.query_row("SELECT COUNT(*) FROM file_tags WHERE source='manual' AND ai_meta=''", [], |r| r.get(0)).map_err(sql_err)?;
+    if count == 0 { return Ok(()); }
+    crate::db::validate_database(conn)?;
+    let folder = root.join("backups");
+    std::fs::create_dir_all(&folder).map_err(|e| err("STORAGE_ERROR", e))?;
+    let temporary = tempfile::NamedTempFile::new_in(&folder).map_err(|e| err("STORAGE_ERROR", e))?;
+    let mut target = Connection::open(temporary.path()).map_err(sql_err)?;
+    rusqlite::backup::Backup::new(conn, &mut target).map_err(sql_err)?.run_to_completion(64, std::time::Duration::from_millis(1), None).map_err(sql_err)?;
+    crate::db::validate_database(&target)?;
+    target.close().map_err(|(_, e)| sql_err(e))?;
+    temporary.as_file().sync_all().map_err(|e| err("STORAGE_ERROR", e))?;
+    temporary.persist_noclobber(folder.join(format!("before-empty-manual-metadata-{}-{}.sqlite", now(), id()))).map_err(|e| err("STORAGE_ERROR", e))?;
+    let tx = conn.unchecked_transaction().map_err(sql_err)?;
+    tx.execute("UPDATE file_tags SET ai_meta='{}' WHERE source='manual' AND ai_meta=''", []).map_err(sql_err)?;
+    tx.commit().map_err(sql_err)
+}
+
 pub fn association_step(conn: &Connection, fid: &str, tid: &str) -> Result<Option<Step>> {
     conn.query_row(
         "SELECT source,ai_meta FROM file_tags WHERE file_id=? AND tag_id=?",

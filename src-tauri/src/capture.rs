@@ -164,8 +164,12 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     if version == 4 {
         conn.execute_batch("BEGIN IMMEDIATE;INSERT OR IGNORE INTO schema_migrations VALUES(5,CAST(strftime('%s','now') AS INTEGER)*1000);PRAGMA user_version=5;COMMIT;").map_err(sql_err)?;
     }
-    conn.execute_batch("BEGIN IMMEDIATE;INSERT OR IGNORE INTO schema_migrations VALUES(6,CAST(strftime('%s','now') AS INTEGER)*1000);PRAGMA user_version=6;COMMIT;").map_err(sql_err)?;
-    conn.execute_batch("BEGIN IMMEDIATE;INSERT OR IGNORE INTO schema_migrations VALUES(7,CAST(strftime('%s','now') AS INTEGER)*1000);PRAGMA user_version=7;COMMIT;").map_err(sql_err)?;
+    if version < 6 {
+        conn.execute_batch("BEGIN IMMEDIATE;INSERT OR IGNORE INTO schema_migrations VALUES(6,CAST(strftime('%s','now') AS INTEGER)*1000);PRAGMA user_version=6;COMMIT;").map_err(sql_err)?;
+    }
+    if version < 7 {
+        conn.execute_batch("BEGIN IMMEDIATE;INSERT OR IGNORE INTO schema_migrations VALUES(7,CAST(strftime('%s','now') AS INTEGER)*1000);PRAGMA user_version=7;COMMIT;").map_err(sql_err)?;
+    }
     Ok(())
 }
 pub fn validate(conn: &Connection) -> Result<()> {
@@ -550,7 +554,8 @@ mod legacy_tests {
         let d = crate::fsops::TmpDir::new();
         let mut old = Store::open(&d.path().join("old")).unwrap();
         old.create_tag("旧标签").unwrap();
-        old.conn.execute_batch("DROP TABLE capture_receipts;ALTER TABLE files DROP COLUMN web_source;ALTER TABLE files DROP COLUMN web_key;DELETE FROM schema_migrations WHERE version=4;PRAGMA user_version=3;").unwrap();
+        crate::question_matches::drop_schema(&old.conn);
+        old.conn.execute_batch("DROP TABLE questions;DELETE FROM schema_migrations WHERE version=13;DROP TABLE board_operations;DELETE FROM schema_migrations WHERE version=12;DROP TABLE board_edges;DROP TABLE board_nodes;DROP TABLE boards;DELETE FROM schema_migrations WHERE version=11;DROP TABLE operation_compensations;DROP TABLE evidence_operations;DROP TABLE evidence_refs;DELETE FROM schema_migrations WHERE version=10;DROP TABLE memory_events;DROP TABLE memory_ranges;DROP TABLE memory_settings;DELETE FROM schema_migrations WHERE version=9;DROP TABLE index_outbox;DROP TABLE operation_log;DROP TABLE project_files;DROP TABLE projects;DELETE FROM schema_migrations WHERE version=8;DROP TABLE capture_receipts;ALTER TABLE files DROP COLUMN web_source;ALTER TABLE files DROP COLUMN web_key;DELETE FROM schema_migrations WHERE version=4;PRAGMA user_version=3;").unwrap();
         old.validate().unwrap();
         let backup = d.path().join("v3.sqtagbackup");
         old.export_backup(&backup).unwrap();

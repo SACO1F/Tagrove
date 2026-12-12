@@ -19,10 +19,62 @@ pub mod capture_bridge;
 pub mod capture_browser;
 mod db;
 mod floating;
+mod desktop;
 mod fsops;
 pub mod image_capture;
 mod model;
 mod natural_filter;
+mod query_plan;
+mod query_parser;
+mod query_dates;
+mod query_merge;
+mod filter_spec;
+mod retrieval;
+mod visual_scope;
+mod visual_host;
+mod visual_capability;
+mod visual_index;
+mod visual_region;
+mod visual_region_cache;
+mod visual_region_query;
+mod visual_tasks;
+mod visual_coverage;
+mod visual_query;
+mod anchors;
+mod content_chunks;
+mod embedding_store;
+mod semantic_batches;
+mod projects;
+mod questions;
+mod question_matches;
+mod question_feedback;
+mod question_findings;
+mod question_schedule;
+mod board_export;
+mod boards;
+mod branches;
+mod decisions;
+mod methods;
+#[cfg(any(windows, test))]
+mod external_read;
+#[cfg(windows)]
+mod external_pipe;
+mod boards_store;
+mod boards_history;
+#[cfg(test)]
+mod boards_history_tests;
+#[cfg(test)]
+mod boards_store_tests;
+mod project_import;
+mod memory_events;
+mod evidence_refs;
+mod research;
+mod research_runs;
+mod preferences;
+mod preference_rank;
+mod preference_signals;
+mod preference_query;
+mod operation_log;
 mod office;
 mod office_layout;
 mod path_repair;
@@ -30,6 +82,7 @@ mod pdf_index;
 #[cfg(test)]
 mod performance_tests;
 mod reader_state;
+mod reader_cache;
 mod search;
 mod search_quality;
 mod semantic;
@@ -42,6 +95,8 @@ mod tag_organize;
 #[cfg(test)]
 mod tests;
 mod text_document;
+mod worker_protocol;
+mod ocr;
 mod transfer;
 #[cfg(test)]
 mod transfer_tests;
@@ -61,41 +116,162 @@ use std::{
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
+// Network inference runs outside the Store guard; prepare and commit both revalidate.
+fn execute_search(state: &AppState, v: &Value) -> Result<Value> {
+    let request = retrieval::Request::parse(v)?;
+    let (q, mut local, context) = {
+        let s = state.store()?;
+        let q = request.prepare(&s)?;
+        if !q.semantic_session.is_empty() {
+            if !q.semantic_session.starts_with("search:") {
+                return Err(err("SEMANTIC_EXPIRED", "请重新发送智能补充"));
+            }
+            return state.retrieval.resolve(&s, &q);
+        }
+        if q.search_mode == "semantic" && request.retrieval == "local" {
+            return Err(err("INVALID_FILTER", "语义查询需要明确发送智能补充"));
+        }
+        let mut local_query = q.clone();
+        if local_query.search_mode == "semantic" { local_query.search_mode = "unified".into(); }
+        let mut local = s.query(&local_query)?;
+        local["query"] = serde_json::to_value(&local_query).map_err(|e| err("INTERNAL_ERROR", e))?;
+        local["fingerprint"] = json!(retrieval::fingerprint(&q));
+        local["session"] = json!("");
+        local["modelRequests"] = json!(0);
+        if request.retrieval == "local" { return Ok(local); }
+        if q.text.trim().is_empty() || q.search_scope == "name" || !["unified", "semantic"].contains(&q.search_mode.as_str()) {
+            return Err(err("INVALID_FILTER", "智能补充需要非空内容查询与兼容的检索范围"));
+        }
+        let c = s.semantic_config()?;
+        let context = if !c.enabled || s.semantic_ready_scoped(&c, &q)? == 0 {
+            None
+        } else {
+            Some((c, ai::read_secret(&s.root, "semantic-key.dpapi")?, retrieval::data_stamp(&s)?, state.semantic.epoch.load(Ordering::SeqCst), state.retrieval.epoch.load(Ordering::SeqCst)))
+        };
+        (q, local, context)
+    };
+    let Some((c, key, stamp, epoch, search_epoch)) = context else {
+        local["searchWarning"] = json!("智能补充未开启或没有可用索引，已保留本地搜索结果");
+        return Ok(local);
+    };
+    let vectors = semantic::embed(&c, &key, &[q.text.trim().to_string()]);
+    let s = state.store()?;
+    request.prepare(&s)?;
+    if state.semantic.epoch.load(Ordering::SeqCst) != epoch || state.retrieval.epoch.load(Ordering::SeqCst) != search_epoch || s.semantic_config()? != c || retrieval::data_stamp(&s)? != stamp {
+        let mut fresh = q.clone(); fresh.semantic_session.clear();
+        if fresh.search_mode == "semantic" { fresh.search_mode = "unified".into(); }
+        local = s.query(&fresh)?;
+        local["query"] = json!(fresh);
+        local["session"] = json!("");
+        local["searchWarning"] = json!("智能补充已取消，或设置、资料、索引已变化；已保留当前本地结果");
+        local["modelRequests"] = json!(1);
+        return Ok(local);
+    }
+    let vectors = match vectors {
+        Ok(vectors) => vectors,
+        Err(error) => {
+            local["searchWarning"] = json!(error);
+            local["modelRequests"] = json!(1);
+            return Ok(local);
+        }
+    };
+    let hits = s.semantic_rank_scoped(&c, &vectors[0], &q)?;
+    let hits = retrieval::scoped_hits(&s, &q, hits)?;
+    let token = state.retrieval.remember(&s, &q, &c, hits, &request.ranking)?;
+    let mut page = q.clone(); page.semantic_session = token.clone();
+    let mut result = state.retrieval.resolve(&s, &page)?;
+    result["query"] = json!(page);
+    result["session"] = json!(token);
+    result["fingerprint"] = json!(retrieval::fingerprint(&q));
+    result["model"] = json!(c.model);
+    result["modelRequests"] = json!(1);
+    Ok(result)
+}
+
 #[derive(Clone)]
 pub struct AppState {
     store: Arc<Mutex<Store>>,
+    #[cfg(windows)]
+    external_pipe: Arc<external_pipe::Control>,
     jobs: Arc<Mutex<HashMap<String, (ImportJob, Arc<AtomicBool>)>>>,
     drag_active: Arc<AtomicBool>,
     drag_cancel: Arc<AtomicBool>,
     ai_generation: Arc<AtomicU64>,
+    research_draft: Arc<Mutex<Option<(String, u64, research_runs::Draft)>>>,
     transfer: Arc<transfer::Control>,
     repair: Arc<path_repair::Control>,
     watch: Arc<watch::Control>,
     refreshing: Arc<AtomicBool>,
+    reader_cache: Arc<reader_cache::ReaderCache>,
     semantic: Arc<semantic::Control>,
+    retrieval: Arc<retrieval::Control>,
+    ocr: Arc<ocr::Control>,
+    visual: Arc<visual_tasks::Control>,
+    query_service:Arc<visual_query_service::Service>,
+    region_service:Arc<visual_region_query::Service>,
+    query_exit_pending:Arc<AtomicBool>,
 }
 impl AppState {
     fn new(root: &Path) -> Result<Self> {
+        let store=Store::open(root)?;
+        let query=Arc::new(visual_query::Control::default());
+        let _=ocr::recover(root);
         Ok(Self {
-            store: Arc::new(Mutex::new(Store::open(root)?)),
+            store: Arc::new(Mutex::new(store)),
+            #[cfg(windows)]
+            external_pipe: Arc::default(),
             jobs: Arc::new(Mutex::new(HashMap::new())),
             drag_active: Arc::new(AtomicBool::new(false)),
             drag_cancel: Arc::new(AtomicBool::new(false)),
             ai_generation: Arc::new(AtomicU64::new(0)),
+            research_draft: Arc::new(Mutex::new(None)),
             transfer: Arc::new(transfer::Control::default()),
             repair: Arc::new(path_repair::Control::default()),
             watch: Arc::new(watch::Control::default()),
             refreshing: Arc::new(AtomicBool::new(false)),
+            reader_cache: Arc::default(),
             semantic: Arc::new(semantic::Control::default()),
+            retrieval: Arc::new(retrieval::Control::default()),
+            ocr: Arc::new(ocr::Control::default()),
+            visual: Arc::new(visual_tasks::Control::default()),
+            query_service:Arc::new(visual_query_service::Service::new(query)),
+            region_service:Arc::new(visual_region_query::Service::default()),
+            query_exit_pending:Arc::new(AtomicBool::new(false)),
         })
+    }
+    fn maintain_visual<T>(&self, timeout:std::time::Duration, action:impl FnOnce()->Result<T>)->Result<T>{
+        self.region_service.maintain(timeout,||self.query_service.maintain(timeout,action))
     }
     fn store(&self) -> Result<std::sync::MutexGuard<'_, Store>> {
         self.store
             .lock()
             .map_err(|_| err("INTERNAL_ERROR", "资料库锁异常，请重启"))
     }
+    #[cfg(windows)]
+    fn external_read_command(&self, action: &str, payload: &Value) -> Result<Value> {
+        let project_id = str_arg(payload, "projectId")?;
+        boards::id(project_id)?;
+        match action {
+            "external.read.status" => self.external_pipe.status(project_id),
+            "external.read.grant" => {
+                let store = self.store()?;
+                projects::project(&store.conn, project_id)?;
+                let library_id = store.conn.query_row(
+                    "SELECT value FROM library_meta WHERE key='id'", [], |row| row.get(0)
+                ).map_err(sql_err)?;
+                let connection = self.external_pipe.grant(self.store.clone(), library_id, project_id.to_owned())?;
+                serde_json::to_value(connection).map_err(|_| err("MCP_UNAVAILABLE", "无法生成连接凭据"))
+            }
+            "external.read.revoke" => {
+                self.external_pipe.revoke(project_id)?;
+                self.external_pipe.status(project_id)
+            }
+            _ => Err(err("UNKNOWN_ACTION", action)),
+        }
+    }
     fn blocks_exit(&self) -> bool {
-        self.repair.busy.load(Ordering::SeqCst)
+        self.ocr.installing.load(Ordering::SeqCst)
+            || self.repair.busy.load(Ordering::SeqCst)
             || self.transfer.busy.load(Ordering::SeqCst)
             || self
                 .jobs
@@ -294,7 +470,7 @@ fn start_index(state: AppState, app: tauri::AppHandle) {
         let mut probe_time = std::time::Instant::now();
         let mut probe_cursor = String::new();
         while !state.watch.stopped.load(Ordering::SeqCst) {
-            if probe_time.elapsed().as_secs() >= 5 && !state.blocks_exit() {
+            if probe_time.elapsed().as_millis() >= 500 && !state.blocks_exit() {
                 let files = state
                     .store()
                     .and_then(|s| {
@@ -307,16 +483,11 @@ fn start_index(state: AppState, app: tauri::AppHandle) {
                     .unwrap_or_default();
                 probe_cursor = files.last().map(|f| f.id.clone()).unwrap_or_default();
                 for f in files {
-                    let changed = crate::fsops::inspect(Path::new(&f.path))
-                        .map(|m| {
-                            m.revision != f.revision
-                                || m.identity != f.identity
-                                || f.status != "available"
-                        })
-                        .unwrap_or(f.status == "available");
-                    if changed {
-                        dirty |= state
-                            .store()
+                    if state.watch.stopped.load(Ordering::SeqCst) || state.blocks_exit() {
+                        break;
+                    }
+                    if search::changed_original(&f) {
+                        dirty |= state.store()
                             .and_then(|mut s| s.refresh_metadata(&f.id))
                             .unwrap_or(false);
                     }
@@ -355,6 +526,19 @@ fn start_index(state: AppState, app: tauri::AppHandle) {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(1500));
             }
+        }
+    });
+}
+
+fn start_question_checks(state: AppState, app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        while !state.watch.stopped.load(Ordering::SeqCst) {
+            if !state.blocks_exit() && !state.query_exit_pending.load(Ordering::SeqCst) {
+                if let Ok(Some(summary)) = question_schedule::run_due(&state.store, now) {
+                    let _ = app.emit("question-summaries-changed", summary);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(5));
         }
     });
 }
@@ -607,18 +791,24 @@ fn semantic_selection(v: &Value) -> Result<Option<Vec<String>>> {
         || ids.len() > semantic::MAX_FILES
         || ids.iter().any(|id| id.is_empty() || id.len() > 200)
     {
-        return Err(err("INVALID_INPUT", "语义文件范围为 1～500 个文件"));
+        return Err(err("INVALID_INPUT", "单次文件选择范围为 1～2000 个文件"));
     }
     ids.sort();
     ids.dedup();
     Ok(Some(ids))
 }
+fn semantic_preview(state:&AppState,v:&Value)->Result<(Value,Vec<semantic::Work>,semantic::Config)> {
+    let root=state.store()?.root.clone();
+    let ids=semantic_selection(v)?;
+    semantic::planner(&root)?.semantic_plan_mode(ids.as_deref(),v["mode"].as_str().unwrap_or("update"))
+}
 fn semantic_build(state: &AppState, app: &tauri::AppHandle, v: &Value) -> Result<Value> {
+    let (p,w,c)=semantic_preview(state,v)?;
     let (preview, work, config, generation, key, epoch) = {
         let store = state.store()?;
-        let ids = semantic_selection(v)?;
-        let (p, w, c) =
-            store.semantic_plan_mode(ids.as_deref(), v["mode"].as_str().unwrap_or("update"))?;
+        if store.semantic_config()?!=c || p["libraryFingerprint"]!=json!(crate::embedding_store::hash(&store.root.to_string_lossy())) || w.iter().any(|item|store.semantic_stamp_for(&item.id).ok().flatten().as_ref()!=Some(&item.stamp)) {
+            return Err(err("SEMANTIC_STALE","资料库或正文修订已变化，请重新预览"));
+        }
         if p["fingerprint"].as_str() != v["fingerprint"].as_str() {
             return Err(err("SEMANTIC_STALE", "发送范围已变化，请重新预览"));
         }
@@ -626,17 +816,26 @@ fn semantic_build(state: &AppState, app: &tauri::AppHandle, v: &Value) -> Result
             return Err(err("SEMANTIC_BUSY", "请等待当前请求结束"));
         }
         let init = (|| {
+            store.conn.execute_batch("SAVEPOINT semantic_start").map_err(sql_err)?;
             let k = ai::read_secret(&store.root, "semantic-key.dpapi")?;
             let g = store.semantic_begin()?;
+            store.conn.execute("INSERT INTO semantic.runs(generation,model_key,plan,state) VALUES(?,?,?,'running')",rusqlite::params![g,c.stamp(),p.to_string()]).map_err(sql_err)?;
+            store.conn.execute("DELETE FROM semantic.runs WHERE generation NOT IN (SELECT generation FROM semantic.runs ORDER BY generation DESC LIMIT 8)",[]).map_err(sql_err)?;
+            store.conn.execute("DELETE FROM semantic.run_files WHERE generation NOT IN (SELECT generation FROM semantic.runs)",[]).map_err(sql_err)?;
             for item in &w {
+                store.conn.execute("INSERT INTO semantic.run_files VALUES(?,?,?,?,?,?,?,?, 'waiting')",rusqlite::params![g,item.id,item.revision,item.identity,item.body_hash,item.stamp,item.samples.len() as i64,item.cached_vectors.iter().filter(|v|v.is_some()).count() as i64]).map_err(sql_err)?;
+                if item.force && !item.resume {store.conn.execute("DELETE FROM semantic.staged WHERE file_id=? AND model_key=?",rusqlite::params![item.id,c.stamp()]).map_err(sql_err)?;}
                 store.semantic_enqueue(&item.id, &format!("task-{g}"))?;
                 store.semantic_queue_state(&item.id, "waiting", "")?;
             }
+            if crate::embedding_store::payload_bytes(&store.conn)?>semantic::CACHE_BUDGET {return Err(err("SEMANTIC_LIMIT","任务记录与向量缓存达到 32 MiB，请清理或缩小范围"));}
+            store.conn.execute_batch("RELEASE semantic_start").map_err(sql_err)?;
             Ok((g, k))
         })();
         let (g, k) = match init {
             Ok(x) => x,
             Err(e) => {
+                let _=store.conn.execute_batch("ROLLBACK TO semantic_start; RELEASE semantic_start");
                 state.semantic.busy.store(false, Ordering::SeqCst);
                 return Err(e);
             }
@@ -646,10 +845,12 @@ fn semantic_build(state: &AppState, app: &tauri::AppHandle, v: &Value) -> Result
     };
     let state = state.clone();
     let app = app.clone();
+    let planned_partial=preview["coverage"]["partial"].as_bool().unwrap_or(false);
     std::thread::spawn(move || {
         let mut stopped = false;
         let mut error = String::new();
-        for w in work {
+        let mut partial=planned_partial;
+        for mut w in work {
             if state.semantic.epoch.load(Ordering::SeqCst) != epoch
                 || state.watch.stopped.load(Ordering::SeqCst)
             {
@@ -665,9 +866,7 @@ fn semantic_build(state: &AppState, app: &tauri::AppHandle, v: &Value) -> Result
                     ));
                 }
                 s.semantic_queue_state(&w.id, "running", "")?;
-                if w.reuse.is_none() {
-                    s.conn.execute("UPDATE semantic.control SET requested=requested+1 WHERE id=1 AND generation=?",[generation]).map_err(sql_err)?;
-                }
+                s.semantic_prepare_reuse(&mut w, &config)?;
                 Ok(())
             })();
             if let Err(e) = ready {
@@ -681,23 +880,33 @@ fn semantic_build(state: &AppState, app: &tauri::AppHandle, v: &Value) -> Result
                 stopped = true;
                 break;
             }
-            let vectors = match &w.reuse {
-                Some(v) => Ok(v.clone()),
-                None => semantic::embed(
-                    &config,
-                    &key,
-                    &w.samples.iter().map(|s| s.text.clone()).collect::<Vec<_>>(),
-                ),
-            };
-            if state.semantic.epoch.load(Ordering::SeqCst) != epoch {
-                stopped = true;
-                break;
+            let inputs=w.inputs();
+            let mut batch_error=None;
+            for batch in inputs.chunks(config.batch_size) {
+                if state.semantic.epoch.load(Ordering::SeqCst)!=epoch {stopped=true;break;}
+                let reserved=state.store().and_then(|s|s.semantic_reserve_batch(&w,&config,generation,batch));
+                match reserved {Ok(true)=>{},Ok(false)=>{stopped=true;break;},Err(e)=>{batch_error=Some(e);break;}}
+                let fresh=semantic::embed(&config,&key,batch);
+                if state.semantic.epoch.load(Ordering::SeqCst)!=epoch {stopped=true;break;}
+                let checkpoint=fresh.and_then(|v|{
+                    if state.store()?.semantic_checkpoint(&w,&config,generation,batch,&v)? {
+                        w.accept(batch,&v)?;Ok(true)
+                    }else{Ok(false)}
+                });
+                match checkpoint {Ok(true)=>{},Ok(false)=>{stopped=true;break;},Err(e)=>{batch_error=Some(e);break;}}
+                let _=app.emit("library-changed",json_ok());
             }
-            let result = vectors.and_then(|vec| {
-                state
-                    .store()?
-                    .semantic_commit(&w, &config, generation, &vec)
-            });
+            if stopped {break;}
+            if let Some(e)=batch_error {
+                if let Ok(s)=state.store(){let _=s.semantic_queue_state(&w.id,"failed",&e);}
+                error=e;break;
+            }
+            if w.cached_vectors.iter().any(Option::is_none) {
+                partial=true;
+                if let Ok(s)=state.store(){let _=s.semantic_queue_state(&w.id,"partial","");}
+                continue;
+            }
+            let result=w.complete(&[],&[]).and_then(|v|state.store()?.semantic_commit(&w,&config,generation,&v));
             match result {
                 Ok(true) => {
                     if let Ok(s) = state.store() {
@@ -723,9 +932,12 @@ fn semantic_build(state: &AppState, app: &tauri::AppHandle, v: &Value) -> Result
                 "failed"
             } else if stopped {
                 "interrupted"
+            } else if partial {
+                "partial"
             } else {
                 "completed"
             };
+            let _=s.conn.execute("UPDATE semantic.runs SET state=?,error=? WHERE generation=? AND state='running'",rusqlite::params![status,error,generation]);
             let _=s.conn.execute("UPDATE semantic.queue SET state='interrupted' WHERE state IN ('running','waiting')",[]);
             let _=s.conn.execute("UPDATE semantic.control SET state=?,failed=failed+?,error=? WHERE id=1 AND generation=?",rusqlite::params![status,if error.is_empty(){0}else{1},error,generation]);
         }
@@ -736,11 +948,30 @@ fn semantic_build(state: &AppState, app: &tauri::AppHandle, v: &Value) -> Result
 }
 fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -> Result<Value> {
     match action {
+        "reader.cache.status" => state.reader_cache.status(),
+        "reader.preload" => {
+            let (f,root)={
+                let mut s=state.store()?;
+                if !reader_cache::enabled(&s)? {return Ok(json!({"ready":false,"reason":"disabled"}));}
+                let id=str_arg(v,"id")?;
+                // Exclude remote/unsupported sources using DB metadata before any filesystem probe.
+                if reader_cache::preload_action(&s.file(id)?).is_none() {
+                    return Ok(json!({"ready":false,"reason":"unsupported-or-budget"}));
+                }
+                let f=s.refresh_file(id)?;
+                if v["revision"].as_str()!=Some(&f.revision) || v["identity"].as_str()!=Some(&f.identity) {
+                    return Ok(json!({"ready":false,"reason":"changed"}));
+                }
+                (f,s.root.clone())
+            };
+            state.reader_cache.preload(&root,&f)
+        },
         "semantic.status" => state.store()?.semantic_status(),
         "semantic.settings.save" => {
             let s = state.store()?;
             let result = s.semantic_save(v)?;
             state.semantic.invalidate();
+            state.retrieval.clear();
             Ok(result)
         }
         "semantic.test" => {
@@ -758,54 +989,63 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
             let ids = semantic_selection(v)?.ok_or_else(|| err("INVALID_INPUT", "请选择文件"))?;
             state.store()?.semantic_queue_remove(&ids)
         }
-        "semantic.plan" => {
-            let ids = semantic_selection(v)?;
-            Ok(state
-                .store()?
-                .semantic_plan_mode(ids.as_deref(), v["mode"].as_str().unwrap_or("update"))?
-                .0)
-        }
+        "semantic.plan" => Ok(semantic_preview(state,v)?.0),
         "semantic.build" => semantic_build(state, app, v),
         "semantic.cancel" => {
             state.semantic.invalidate();
+            state.retrieval.clear();
             let s = state.store()?;
-            s.conn.execute_batch("UPDATE semantic.queue SET state='cancelled' WHERE state IN ('running','waiting');UPDATE semantic.control SET generation=generation+1,state='cancelled' WHERE id=1;").map_err(sql_err)?;
+            s.conn.execute_batch("UPDATE semantic.runs SET state='cancelled' WHERE state='running';UPDATE semantic.queue SET state='cancelled' WHERE state IN ('running','waiting');UPDATE semantic.control SET generation=generation+1,state='cancelled' WHERE id=1;").map_err(sql_err)?;
             s.semantic_status()
         }
         "semantic.clear" => {
             state.semantic.invalidate();
+            state.retrieval.clear();
             state.store()?.semantic_clear()
         }
+        "filters.preview" if v.get("parser").is_some() => state.store()?.parsed_query_preview(v),
         "filters.preview" => state.store()?.natural_preview(v),
+        "search.plan" if v.get("query").is_some() => query_plan::preview(v),
+        "search.plan" => Ok(state.store()?.parsed_query_preview(v)?["plan"].clone()),
+        "content.anchor.resolve" | "content.anchor.create" => state.store()?.anchor_api(action, v),
+        "search.execute" => execute_search(state, v),
+        "search.cancel" => {
+            state.retrieval.clear();
+            Ok(json_ok())
+        }
         "semantic.search" => {
             let text = str_arg(v, "text")?.trim();
             if text.is_empty() || text.chars().count() > 256 {
                 return Err(err("SEMANTIC_QUERY", "请输入 1～256 字符的查询"));
             }
-            let (c, key, epoch) = {
+            if v.get("query").is_none() {
+                let (c, key, stamp, epoch, search_epoch) = {
+                    let s = state.store()?;
+                    let c = s.semantic_config()?;
+                    if !c.enabled { return Err(err("SEMANTIC_DISABLED", "请在偏好设置启用语义检索")); }
+                    if s.semantic_ready(&c)? == 0 { return Err(err("SEMANTIC_EMPTY", "请先手动建立语义索引")); }
+                    (c, ai::read_secret(&s.root, "semantic-key.dpapi")?, retrieval::data_stamp(&s)?, state.semantic.epoch.load(Ordering::SeqCst), state.retrieval.epoch.load(Ordering::SeqCst))
+                };
+                let vectors = semantic::embed(&c, &key, &[text.into()])?;
                 let s = state.store()?;
-                let c = s.semantic_config()?;
-                if !c.enabled {
-                    return Err(err("SEMANTIC_DISABLED", "请在偏好设置启用语义检索"));
+                if stamp != retrieval::data_stamp(&s)? || c != s.semantic_config()? || epoch != state.semantic.epoch.load(Ordering::SeqCst) || search_epoch != state.retrieval.epoch.load(Ordering::SeqCst) {
+                    return Err(err("SEMANTIC_STALE", "设置或索引已变化，请重试"));
                 }
-                if s.semantic_ready(&c)? == 0 {
-                    return Err(err("SEMANTIC_EMPTY", "请先手动建立语义索引"));
-                }
-                (
-                    c,
-                    ai::read_secret(&s.root, "semantic-key.dpapi")?,
-                    state.semantic.epoch.load(Ordering::SeqCst),
-                )
-            };
-            let vectors = semantic::embed(&c, &key, &[text.to_string()])?;
-            let s = state.store()?;
-            if state.semantic.epoch.load(Ordering::SeqCst) != epoch || s.semantic_config()? != c {
-                return Err(err("SEMANTIC_STALE", "设置或索引已变化，请重试"));
+                let count = s.semantic_rank(&c, &vectors[0])?.len();
+                let token = state.retrieval.remember_pending(&s, &c, text, vectors[0].clone())?;
+                return Ok(json!({"session":token,"count":count,"model":c.model}));
             }
-            let hits = s.semantic_rank(&c, &vectors[0])?;
-            let count = hits.len();
-            let session = state.semantic.remember(&c, text, hits)?;
-            Ok(json!({"session":session,"count":count,"model":c.model}))
+            let mut q: Query = match v.get("query") {
+                Some(query) => serde_json::from_value(query.clone()).map_err(|e| err("INVALID_INPUT", e))?,
+                None => Query { search_mode: "unified".into(), sort: "relevance".into(), limit: 100, ..Query::default() },
+            };
+            q.text = text.into();
+            q.semantic_session.clear();
+            let result = execute_search(state, &json!({"query":q,"retrieval":"supplement"}))?;
+            if result["session"].as_str().unwrap_or("").is_empty() {
+                return Err(err("SEMANTIC_UNAVAILABLE", result["searchWarning"].as_str().unwrap_or("智能补充不可用，本地查询仍可使用")));
+            }
+            Ok(json!({"session":result["session"],"count":result["total"],"model":result["model"]}))
         }
         "ai.settings" => state.store()?.ai_settings(),
         "ai.settings.save" => {
@@ -869,6 +1109,58 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
             state.watch.invalidate();
             Ok(json_ok())
         }
+        "visual.cache.status" => visual_index::cache_status(&state.store()?.root),
+        "visual.status" => {let mut value=visual_capability::status(&state.store()?.root);value["queryService"]=state.query_service.status();value["runner"]=visual_runner_install::status(&state.store()?.root);Ok(value)},
+        "visual.verify" => { let root=state.store()?.root.clone();visual_capability::verify(&root) },
+        "visual.install" => state.region_service.maintain(std::time::Duration::from_secs(15),|| {
+            let _gate=state.ocr.gate.lock().map_err(|_|err("VISUAL_BUSY","能力安装锁异常"))?;
+            if state.visual.busy.load(Ordering::SeqCst) || state.ocr.busy.load(Ordering::SeqCst){return Err(err("VISUAL_BUSY","请先暂停并等待离线任务退出"));}
+            let root=state.store()?.root.clone();let path=Path::new(str_arg(v,"path")?);
+            state.ocr.installing.store(true,Ordering::SeqCst);
+            let result=state.query_service.maintain(std::time::Duration::from_secs(15),||visual_capability::install(&root,path));
+            state.ocr.installing.store(false,Ordering::SeqCst);result
+        }),
+        "visual.runner.install" => state.region_service.maintain(std::time::Duration::from_secs(15),|| {
+            let _gate=state.ocr.gate.lock().map_err(|_|err("VISUAL_BUSY","安装锁异常"))?;
+            if state.visual.busy.load(Ordering::SeqCst)||state.ocr.busy.load(Ordering::SeqCst)||state.transfer.busy.load(Ordering::SeqCst){return Err(err("VISUAL_BUSY","请等待后台任务完成"));}
+            let root=state.store()?.root.clone();let path=Path::new(str_arg(v,"path")?);
+            state.query_service.maintain(std::time::Duration::from_secs(15),||visual_runner_install::install(&root,path))
+        }),
+        "visual.query.session.enable" => {
+            let _gate=state.ocr.gate.lock().map_err(|_|err("VISUAL_BUSY","启用锁异常"))?;
+            if state.visual.busy.load(Ordering::SeqCst)||state.ocr.busy.load(Ordering::SeqCst)||state.transfer.busy.load(Ordering::SeqCst){return Err(err("VISUAL_BUSY","请等待后台任务完成"));}
+            state.query_service.enable(&state.store)?;Ok(json_ok())
+        },
+        "visual.query.session.disable" => state.maintain_visual(std::time::Duration::from_secs(15),|| {
+            let root={let store=state.store()?;store.validate()?;store.root.clone()};
+            if visual_capability::status(&root)["installed"]==true {visual_capability::verify(&root)?;}
+            Ok(json_ok())
+        }),
+        "visual.query.page" => state.query_service.page_shared(state.store.clone(),v),
+        "visual.query.cancel" => {state.query_service.cancel();Ok(json_ok())},
+        "visual.query" => {let _gate=state.ocr.gate.try_lock().map_err(|_|err("VISUAL_BUSY","能力安装或任务启动中"))?;if state.visual.busy.load(Ordering::SeqCst)||state.transfer.busy.load(Ordering::SeqCst){return Err(err("VISUAL_BUSY","请等待索引或资料交接完成"));}state.query_service.run(state.store.clone(),v)},
+        "visual.regions.status" => Ok(state.region_service.status()),
+        "visual.regions.cancel" => {state.region_service.cancel();Ok(json_ok())},
+        "visual.regions.resolve" => state.region_service.resolve(&*state.store()?,v),
+        "visual.regions.query" => {
+            let _gate=state.ocr.gate.try_lock().map_err(|_|err("VISUAL_BUSY","能力安装或任务启动中"))?;
+            if state.visual.busy.load(Ordering::SeqCst)||state.ocr.busy.load(Ordering::SeqCst)||state.transfer.busy.load(Ordering::SeqCst){return Err(err("VISUAL_BUSY","请等待后台任务完成"));}
+            state.region_service.query(state.store.clone(),v)
+        },
+        "visual.coverage" => visual_coverage::inspect(&*state.store()?,v),
+        "visual.batch.start" => {
+            let _gate=state.ocr.gate.lock().map_err(|_|err("VISUAL_BUSY","任务锁异常"))?;
+            if state.transfer.busy.load(Ordering::SeqCst) || state.ocr.installing.load(Ordering::SeqCst){return Err(err("VISUAL_BUSY","请等待资料交接或能力安装完成"));}
+            let scope={let s=state.store()?;visual_scope::prepare(&s,v)?};
+            let ids=scope["files"].as_array().unwrap().iter().map(|f|f["fileId"].as_str().unwrap().to_owned()).collect();
+            visual_tasks::start_many(state.store.clone(),state.visual.clone(),ids)
+        },
+        "visual.task.status" => state.visual.status(),
+        "visual.task.pause" => state.visual.stop(true),
+        "visual.task.cancel" => state.visual.stop(false),
+        "visual.task.start" => {let _gate=state.ocr.gate.lock().map_err(|_|err("VISUAL_BUSY","任务锁异常"))?;if state.transfer.busy.load(Ordering::SeqCst) || state.ocr.installing.load(Ordering::SeqCst){return Err(err("VISUAL_BUSY","请等待资料交接或能力安装完成"));}visual_tasks::start(state.store.clone(),state.visual.clone(),str_arg(v,"id")?.to_owned())},
+        "visual.task.resume" => {let _gate=state.ocr.gate.lock().map_err(|_|err("VISUAL_BUSY","任务锁异常"))?;if state.transfer.busy.load(Ordering::SeqCst) || state.ocr.installing.load(Ordering::SeqCst){return Err(err("VISUAL_BUSY","请等待资料交接或能力安装完成"));}visual_tasks::resume(state.store.clone(),state.visual.clone())},
+        "visual.scope" => visual_scope::prepare(&*state.store()?,v),
         "index.status" => state.store()?.search_status(),
         "index.control" => state.store()?.search_control(str_arg(v, "action")?),
         "tasks.status" => {
@@ -987,6 +1279,9 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
             floating::finish(app, Err(err("DROP_TARGET", "请把标签放到具体文件卡片上")));
             Ok(json_ok())
         }
+        "desktop.status" => desktop::status(app),
+        "desktop.shortcut.save" => desktop::save_shortcut(app, state, str_arg(v,"shortcut")?),
+        "desktop.background" => desktop::background(app),
         "main.show" => floating::main_show(app),
         "main.close" => {
             if state.transfer.busy.load(Ordering::SeqCst) {
@@ -1025,19 +1320,7 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
                 let f = s.refresh_file(str_arg(v, "id")?)?;
                 (f, s.root.clone())
             };
-            if action == "text.document" {
-                text_document::read(&f)
-            } else if action == "office.summary" {
-                office::summary(&root, &f)
-            } else if action == "office.document" {
-                office::document(&f, v["sheet"].as_u64().unwrap_or(0) as usize)
-            } else if action == "html.document" {
-                fsops::html_document(&root, &f)
-            } else if action == "pdf.document" {
-                fsops::pdf_document(&root, &f)
-            } else {
-                fsops::preview(&root, &f, v["large"].as_bool().unwrap_or(false))
-            }
+            state.reader_cache.read(&root,&f,action,v)
         }
         a if a.starts_with("browser.") => web_browser::dispatch(app,state,a,v),
         "office.engines" => { let root=state.store()?.root.clone(); office_layout::detect(&root) },
@@ -1088,6 +1371,7 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
                     .map(|s| s.url.as_str())
                     .unwrap_or(&f.path);
                 open::that(target).map_err(|e| err("OPEN_FAILED", e))?;
+                state.store()?.memory_open_original(&f.id)?;
             }
             Ok(json_ok())
         }
@@ -1147,7 +1431,12 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
                 || (q.search_mode == "unified" && !q.semantic_session.is_empty())
             {
                 let store = state.store()?;
-                match state.semantic.resolve(&store, &q) {
+                let resolved = if q.semantic_session.starts_with("search:") {
+                    state.retrieval.resolve(&store, &q)
+                } else {
+                    state.semantic.resolve(&store, &q)
+                };
+                match resolved {
                     Err(e)
                         if q.search_mode == "unified"
                             && (e.starts_with("SEMANTIC_EXPIRED:")
@@ -1190,6 +1479,102 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
         "collections.reorder" => state.store()?.collections_reorder(v),
         "collections.save" => state.store()?.collection_save(v),
         "collections.delete" => state.store()?.collection_delete(v),
+        "memory.status" => state.store()?.memory_status(),
+        "memory.settings" => state.store()?.memory_settings(v),
+        "memory.clear" => state.store()?.memory_clear(v),
+        "projects.import.preview" => state.store()?.project_import_preview(v),
+        "projects.import.commit" => state.store()?.project_import_commit(v),
+        "preferences.list" => state.store()?.preferences_list(v),
+        "preferences.get" => state.store()?.preferences_get(v),
+        "preferences.put" => state.store()?.preferences_put(v),
+        "preferences.clear" => state.store()?.preferences_clear(v),
+        "preferences.resetPreview" => state.store()?.preferences_reset_preview(v),
+        "preferences.reset" => state.store()?.preferences_reset(v),
+        "preferences.target" => {
+            let f=state.store()?.file_metadata(str_arg(v,"fileId")?)?;
+            Ok(json!({"name":f.name,"target":{"kind":"file","fileId":f.id,"revision":f.revision,"identity":f.identity}}))
+        }
+        "evidence.document" | "evidence.list" => state.store()?.evidence_read(action,v),
+        "research.prepare" => state.store()?.research_prepare(v),
+        "research.search" => state.store()?.research_search(v),
+        "research.run" => {
+            let (pending, generation) = {
+                let store = state.store()?;
+                (store.prepare_research_run(v)?, state.ai_generation.load(Ordering::SeqCst))
+            };
+            let Some(pending) = pending else {
+                return Ok(json!({"status":"insufficientEvidence","claims":[],"citations":[],"unknowns":[]}));
+            };
+            let response = pending.send()?;
+            let store = state.store()?;
+            if state.ai_generation.load(Ordering::SeqCst) != generation {
+                return Err(err("RESEARCH_MODEL_CHANGED", "模型设置或资料库已变化，请重新确认"));
+            }
+            let draft = pending.finish(&store, &response)?;
+            let mut preview = draft.preview()?;
+            let id = id();
+            preview["draftId"] = json!(id);
+            *state.research_draft.lock().map_err(|_| err("INTERNAL_ERROR", "研究草稿锁异常"))? =
+                Some((id, generation, draft));
+            Ok(preview)
+        },
+        "research.runs.save" => {
+            let id = str_arg(v, "draftId")?;
+            let store = state.store()?;
+            let mut slot = state.research_draft.lock().map_err(|_| err("INTERNAL_ERROR", "研究草稿锁异常"))?;
+            if let Some((active_id, generation, draft)) = slot.as_ref().filter(|(active_id, _, _)| active_id == id) {
+                if *generation != state.ai_generation.load(Ordering::SeqCst) {
+                    *slot = None;
+                    return Err(err("RESEARCH_INPUT_CHANGED", "模型设置或资料库已变化，请重新运行"));
+                }
+                store.save_research_run(active_id, draft)?;
+                *slot = None;
+            }
+            store.research_run_get(id)
+        },
+        "research.runs.get" => state.store()?.research_run_get(str_arg(v,"id")?),
+        "research.runs.list" => state.store()?.research_run_list(v),
+        "research.runs.confirm" => state.store()?.research_run_confirm(v),
+        "evidence.create" | "evidence.update" => state.store()?.evidence_mutate(action,v),
+        "operations.list" => state.store()?.operations_list(v),
+        "operations.undo" => state.store()?.operation_undo(v),
+        "projects.list" | "projects.get" => state.store()?.projects_read(action, v),
+        action if action.starts_with("branches.") => state.store()?.branch_command(action, v),
+        action if action.starts_with("methods.") => state.store()?.method_command(action, v),
+        #[cfg(windows)]
+        action if action.starts_with("external.read.") => state.external_read_command(action, v),
+        #[cfg(not(windows))]
+        "external.read.status" => Ok(json!({"supported":false,"active":false,"otherActive":false})),
+        "boards.list" | "boards.get" | "boards.exportPreview" => state.store()?.boards_read(action, v),
+        "boards.export" => {
+            let request = board_export::WriteRequest::parse(v)?;
+            let snapshot = state.store()?.board_export_snapshot(&request.board)?;
+            snapshot.write_zip(request)
+        }
+        "boards.create" | "boards.apply" => state.store()?.boards_mutate(action, v),
+        "questions.get" | "questions.list" => state.store()?.questions_read(action, v),
+        "questions.create" | "questions.update" => state.store()?.questions_mutate(action, v),
+        "questions.stage" => state.store()?.questions_stage(v),
+        "questions.findings" => state.store()?.question_findings(v),
+        "questions.source" => state.store()?.question_finding_source(v),
+        "questions.review" => state.store()?.question_review(v),
+        "questions.summaries" => state.store()?.question_summaries(v),
+        "questions.match" => {
+            let batch = state.store()?.question_match_plan(v)?;
+            if let Some(batch) = batch {
+                let batch = batch.evaluate();
+                let result = state.store()?.question_match_commit(batch)?;
+                if let Some(summary) = result["summaryId"].as_i64() {
+                    let _ = app.emit("question-summaries-changed", summary);
+                }
+                Ok(result)
+            } else {
+                Ok(json!({"status":"paused","processedCount":0,"newCount":0,"invalidatedCount":0}))
+            }
+        }
+        "boards.operations.list" | "boards.operations.get" => state.store()?.board_operations_read(action,v),
+        "boards.operations.undo" => state.store()?.board_operation_undo(v),
+        "projects.create" | "projects.update" | "projects.members.put" | "projects.members.remove" => state.store()?.projects_mutate(action, v),
         "tags.merge.preview" => state.store()?.merge_preview(v),
         "tags.merge" => state.store()?.merge_tags(v),
         "reader.get" => state.store()?.reader_state(v),
@@ -1248,17 +1633,51 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
                 store.undo_last()
             }
         }
+        "ocr.pdf.document" => ocr::pdf::document(&*state.store()?,v),
+        "ocr.pdf.enqueue" => {if state.transfer.busy.load(Ordering::SeqCst){return Err(err("TRANSFER_BUSY","请等待资料交接完成"));}ocr::pdf::enqueue(&*state.store()?,v)},
+        "ocr.document" => ocr::document(&*state.store()?,v),
+        "ocr.resolve" => ocr::resolve(&*state.store()?,v),
+        "ocr.project" => Ok(json!({"projected":ocr::project_pending(&*state.store()?)?})),
+        "ocr.result" => ocr::result(&*state.store()?,str_arg(v,"id")?),
+        "ocr.diagnostics" => ocr::diagnostics(&state.store()?.root),
+        "ocr.history" => ocr::history(&*state.store()?),
+        "ocr.setEnabled" => ocr::set_enabled(&state.store()?.root,v["enabled"].as_bool().ok_or_else(||err("INVALID_INPUT","缺少开关值"))?),
+        "ocr.status" => ocr::status(&state.store()?.root),
+        "ocr.install" => {
+            let _gate=state.ocr.gate.lock().map_err(|_|err("OCR_BUSY","任务锁异常"))?;
+            if state.ocr.busy.load(Ordering::SeqCst) {return Err(err("OCR_BUSY","请先暂停并等待离线任务退出"));}
+            let root=state.store()?.root.clone();
+            let path=Path::new(str_arg(v,"path")?);
+            state.ocr.installing.store(true,Ordering::SeqCst);
+            let result=ocr::install(&root,path);
+            state.ocr.installing.store(false,Ordering::SeqCst);
+            result
+        },
+        "ocr.enqueue" => {if state.transfer.busy.load(Ordering::SeqCst){return Err(err("TRANSFER_BUSY","请等待资料交接完成"));}ocr::enqueue(&*state.store()?,v)},
+        "ocr.resume" => {if state.transfer.busy.load(Ordering::SeqCst){return Err(err("TRANSFER_BUSY","请等待资料交接完成"));}ocr::resume(&*state.store()?)},
+        "ocr.pause" | "ocr.cancel" | "ocr.clear" => {
+            let root=state.store()?.root.clone();
+            if action=="ocr.clear" {state.ocr.epoch.fetch_add(1,Ordering::SeqCst);}
+            let result=ocr::control(&root,action.trim_start_matches("ocr."),v.get("id").and_then(Value::as_str))?;
+            if action=="ocr.clear" {ocr::project_pending(&*state.store()?)?;}
+            Ok(result)
+        },
         "cache.stats" => {
             let root = state.store()?.root.clone();
             cache::stats(&root)
         }
         "cache.clear" => {
             let root = state.store()?.root.clone();
+            state.reader_cache.clear();
             cache::clear(&root)
         }
         "backup.export" => state.store()?.export_backup(Path::new(str_arg(v, "path")?)),
-        "backup.restore" => state.transfer.run_named("backup.restore", || {
+        "backup.restore" => state.transfer.run_named("backup.restore", || state.maintain_visual(std::time::Duration::from_secs(15),|| {
+            state.query_service.cancel();state.visual.stop(false)?;
+            state.ocr.epoch.fetch_add(1,Ordering::SeqCst);
+            ocr::control(&state.store()?.root,"pause",None)?;
             state.semantic.invalidate();
+            state.retrieval.clear();
             if state
                 .jobs
                 .lock()
@@ -1275,10 +1694,12 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
                 .map_err(|_| err("INTERNAL_ERROR", "监听锁异常"))?;
             state.watch.invalidate();
             let mut store = state.store()?;
+            #[cfg(windows)]
+            state.external_pipe.shutdown();
             state.ai_generation.fetch_add(1, Ordering::SeqCst);
             let result = store.restore_backup(Path::new(str_arg(v, "path")?))?;
             Ok(result)
-        }),
+        })),
         _ => Err(err("UNKNOWN_ACTION", action)),
     }
 }
@@ -1291,21 +1712,54 @@ async fn api(
     payload: Option<Value>,
 ) -> Result<Value> {
     if !matches!(webview.label(), "main" | "floating") { return Err(err("ACCESS_DENIED", "外部网页不能访问资料库")); }
+    if (action == "research.run" || action.starts_with("research.runs.")) && webview.label() != "main" {
+        return Err(err("ACCESS_DENIED", "项目研究请求仅支持主窗口"));
+    }
+    if action.starts_with("preferences.") && webview.label()!="main" {return Err(err("ACCESS_DENIED","偏好仅支持主窗口"));}
+    if action.starts_with("methods.") && webview.label() != "main" {
+        return Err(err("ACCESS_DENIED", "方法模板和运行实例仅支持主窗口"));
+    }
+    if action.starts_with("external.read.") && webview.label() != "main" {
+        return Err(err("ACCESS_DENIED", "外部读取授权仅支持主窗口"));
+    }
+    if webview.label() != "main" && (action.starts_with("branches.") ||
+        (matches!(action.as_str(), "package.plan" | "package.export") && payload.as_ref().and_then(|v| v.get("branchIds")).is_some())) {
+        return Err(err("ACCESS_DENIED", "方案分支仅支持主窗口"));
+    }
+    if webview.label() != "main" && matches!(action.as_str(), "package.plan" | "package.export")
+        && payload.as_ref().is_some_and(|v| v.get("boardSelection").is_some()) {
+        return Err(err("ACCESS_DENIED", "研究板交接仅支持主窗口"));
+    }
     let url=webview.url().map_err(|e|err("ACCESS_DENIED",e))?;
     if !(url.scheme()=="tauri" || (url.scheme()=="http" && matches!(url.host_str(),Some("tauri.localhost")|Some("localhost")))) { return Err(err("ACCESS_DENIED","外部网页不能访问资料库")); }
+    let foreground = if action.starts_with("memory.view.") {
+        if webview.label()!="main" {return Err(err("ACCESS_DENIED","查看记录仅支持主窗口"));}
+        let w=app.get_webview_window("main").ok_or_else(||err("ACCESS_DENIED","主窗口不存在"))?;
+        w.is_focused().unwrap_or(false) && w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(true)
+    } else {false};
     let state = state.inner().clone();
     let payload = payload.unwrap_or(json!({}));
     tauri::async_runtime::spawn_blocking(move || {
-        let result = dispatch(&state, &app, &action, &payload);
+        let result = if action.starts_with("memory.view.") {
+            if !["memory.view.begin","memory.view.pulse","memory.view.end"].contains(&action.as_str()){return Err(err("UNKNOWN_ACTION",action));}
+            let current=app.get_webview_window("main").is_some_and(|w|w.is_focused().unwrap_or(false)&&w.is_visible().unwrap_or(false)&&!w.is_minimized().unwrap_or(true));
+            state.store()?.memory_view(&action,&payload,foreground&&current)
+        } else {dispatch(&state, &app, &action, &payload)};
         if result.is_ok()
             && matches!(
                 action.as_str(),
-                "capture.create"
+                "memory.settings"
+                    | "memory.clear"
+                    | "capture.create"
                     | "capture.reading.save"
                     | "tag.create"
                     | "tag.color"
                     | "tag-groups.update"
                     | "text.save"
+                    | "ocr.clear"
+                    | "ocr.enqueue"
+                    | "ocr.pdf.enqueue"
+                    | "ocr.resume"
                     | "index.control"
                     | "semantic.settings.save"
                     | "semantic.clear"
@@ -1317,6 +1771,22 @@ async fn api(
                     | "tags.merge"
                     | "collections.save"
                     | "collections.delete"
+                    | "evidence.create"
+                    | "evidence.update"
+                    | "operations.undo"
+                    | "projects.import.commit"
+                    | "projects.create"
+                    | "boards.create"
+                    | "boards.apply"
+                    | "preferences.put"
+                    | "preferences.clear"
+                    | "preferences.reset"
+                    | "questions.create"
+                    | "questions.update"
+                    | "boards.operations.undo"
+                    | "projects.update"
+                    | "projects.members.put"
+                    | "projects.members.remove"
                     | "repair.apply"
                     | "files.tags"
                     | "files.remove"
@@ -1365,6 +1835,11 @@ pub fn run() {
         }
     }
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app,_,event| {
+            if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                if let Some(state)=app.try_state::<AppState>() { if let Err(e)=floating::toggle(app,&state) { let _=app.emit("desktop-error",e); } }
+            }
+        }).build())
         .plugin(tauri_plugin_single_instance::init(|app,_,_|{if let Some(w)=app.get_webview_window("main"){let _=w.unminimize();let _=w.show();let _=w.set_focus();}}))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app|{
@@ -1376,11 +1851,14 @@ pub fn run() {
             if std::env::var_os("SHIQIAN_DATA_DIR").is_some(){
                 for config in &app.config().app.windows {tauri::WebviewWindowBuilder::from_config(app,config)?.data_directory(root.join("webview")).build()?;}
             }
+            desktop::setup(app.handle(), &state)?;
             let ai_app=app.handle().clone();
             ai_worker::start_worker(state.store.clone(),state.ai_generation.clone(),move || {let _=ai_app.emit("library-changed",());});
             capture_bridge::start(state.store.clone(),state.watch.clone(),state.transfer.clone(),app.handle().clone());
             start_watch(state.clone(),app.handle().clone());
+            start_question_checks(state.clone(),app.handle().clone());
             start_index(state.clone(),app.handle().clone());
+            {let handle=app.handle().clone();ocr::start(state.store.clone(),state.ocr.clone(),move||{let _=handle.emit("ocr-changed",());let _=handle.emit("library-changed",());});}
             {
                 let root = state.store()?.root.clone();
                 let state = state.clone();
@@ -1406,14 +1884,7 @@ pub fn run() {
             if window.label() == "floating" && matches!(event, tauri::WindowEvent::Destroyed) {
                 let _ = window.app_handle().emit("floating-visibility", json!({"visible":false}));
             }
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if let Some(state) = window.app_handle().try_state::<AppState>() {
-                    if window.label() == "main" && state.blocks_exit() {
-                        api.prevent_close();
-                        let _ = window.emit("exit-blocked", ());
-                    }
-                }
-            }
+
         })
         .invoke_handler(tauri::generate_handler![api])
         .build(context).expect("拾签启动失败")
@@ -1423,11 +1894,53 @@ pub fn run() {
                     if state.blocks_exit() {
                         api.prevent_exit();
                         let _ = app.emit("exit-blocked", ());
+                    } else if !state.query_service.exit_ready() || !state.region_service.exit_ready() {
+                        api.prevent_exit();
+                        if !state.query_exit_pending.swap(true,Ordering::SeqCst) {
+                            let state=(*state).clone();let handle=app.clone();
+                            std::thread::spawn(move|| {
+                                match state.region_service.shutdown(std::time::Duration::from_secs(5)).and_then(|_|state.query_service.shutdown(std::time::Duration::from_secs(5))) {
+                                    Ok(())=>handle.exit(0),
+                                    Err(error)=>{
+                                        state.query_exit_pending.store(false,Ordering::SeqCst);
+                                        handle.dialog().message(format!("退出暂未完成，查询已暂停。请稍后重试退出。\n\n{error}")).title("拾签 · 等待查询资源释放").kind(tauri_plugin_dialog::MessageDialogKind::Error).blocking_show();
+                                    }
+                                }
+                            });
+                        }
                     } else {
-                        if let Ok(_gate)=state.watch.gate.lock(){state.watch.stopped.store(true,Ordering::SeqCst);state.watch.invalidate();}
+                        #[cfg(windows)]
+                        state.external_pipe.shutdown();
+                        state.query_service.cancel();state.visual.shutdown();state.ocr.stop.store(true,Ordering::SeqCst);state.ocr.epoch.fetch_add(1,Ordering::SeqCst);if let Ok(_gate)=state.watch.gate.lock(){state.watch.stopped.store(true,Ordering::SeqCst);state.watch.invalidate();}
                         floating::save_geometry(app, &state);
                     }
                 }
             }
         });
 }
+
+#[cfg(test)]
+mod visual_runner_experiment;
+
+#[cfg(windows)]
+#[allow(dead_code)]
+mod visual_runner_session;
+
+#[cfg(windows)]
+#[allow(dead_code)]
+mod visual_runner_control;
+
+#[allow(dead_code)]
+mod visual_runner_contract;
+
+#[allow(dead_code)]
+mod visual_runner_protocol;
+#[cfg(windows)]
+#[allow(dead_code)]
+mod visual_runner_assets;
+
+mod visual_query_service;
+
+mod visual_runner_install;
+#[cfg(windows)]
+mod visual_runner_runtime;

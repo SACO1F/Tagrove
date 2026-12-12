@@ -15,7 +15,12 @@ import "./warm-tooltip.css";
 export function GlobalTooltips() {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
-  const [tip, setTip] = useState<{ anchor: HTMLElement; text: string }>();
+  const [tip, setTip] = useState<{
+    anchor: HTMLElement;
+    text: string;
+    shortcut?: string;
+    preferAbove?: boolean;
+  }>();
   const [visible, setVisible] = useState(false);
   const [position, setPosition] = useState({ left: -10000, top: -10000 });
   useEffect(() => {
@@ -62,7 +67,12 @@ export function GlobalTooltips() {
           "aria-describedby",
           [description, id].filter(Boolean).join(" "),
         );
-        setTip({ anchor: next, text: next.dataset.tooltip! });
+        setTip({
+          anchor: next,
+          text: next.dataset.tooltip!,
+          shortcut: next.dataset.tooltipShortcut,
+          preferAbove: next.dataset.tooltipPlacement === "top",
+        });
         setVisible(true);
       }, 180);
     };
@@ -88,12 +98,16 @@ export function GlobalTooltips() {
     window.addEventListener("blur", close);
     const observer = new MutationObserver(() => {
       if (anchor && (!anchor.isConnected || !anchor.dataset.tooltip)) close();
-      else if (anchor)
+      else if (anchor) {
+        // React 状态更新可能延后执行，先捕获目标，避免 close 清空可变 anchor 后白屏。
+        const observed = anchor,
+          text = observed.dataset.tooltip!;
         setTip((current) =>
-          current && current.text !== anchor!.dataset.tooltip
-            ? { anchor: anchor!, text: anchor!.dataset.tooltip! }
+          current && current.anchor === observed && current.text !== text
+            ? { ...current, text }
             : current,
         );
+      }
     });
     observer.observe(document.body, {
       childList: true,
@@ -127,9 +141,10 @@ export function GlobalTooltips() {
         Math.min(a.left + (a.width - p.width) / 2, innerWidth - p.width - 8),
       ),
       top:
-        a.bottom + 9 + p.height <= innerHeight - 8
-          ? a.bottom + 9
-          : Math.max(8, a.top - p.height - 9),
+        (tip.preferAbove && a.top - p.height - 9 >= 8) ||
+        a.bottom + 9 + p.height > innerHeight - 8
+          ? Math.max(8, a.top - p.height - 9)
+          : a.bottom + 9,
     });
   }, [tip]);
   return (
@@ -139,11 +154,12 @@ export function GlobalTooltips() {
         ref={panel}
         id={id}
         role="tooltip"
-        className="warm-tooltip"
+        className={`warm-tooltip glass-surface ${tip.shortcut ? "warm-tooltip-shortcut" : ""}`}
         data-visible={visible}
         style={position}
       >
-        {tip.text}
+        <span>{tip.text}</span>
+        {tip.shortcut && <kbd aria-hidden="true">{tip.shortcut}</kbd>}
       </div>,
       document.body,
     )
@@ -231,7 +247,7 @@ export function WarmTooltip({
             ref={panel}
             id={id}
             role="tooltip"
-            className={`warm-tooltip ${detail ? "warm-tooltip-color" : ""}`}
+            className={`warm-tooltip glass-surface ${detail ? "warm-tooltip-color" : ""}`}
             data-visible={visible}
             style={position}
           >

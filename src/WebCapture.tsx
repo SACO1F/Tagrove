@@ -8,7 +8,6 @@ import { useEffect, useRef, useState } from "react";
 import { Globe, ExternalLink, Save, Eye, Edit3, RotateCcw } from "lucide-react";
 import { webDirty, webDrafts, webSaving, type WebDraft } from "./WebDrafts";
 import { GlideSelect } from "./GlideSelect";
-import type { Query } from "./api";
 import { api, message, type LocalFile } from "./api";
 import { t as ui, tf, currentLanguage } from "./i18n";
 import "./web-capture.css";
@@ -94,9 +93,7 @@ export function BrowserCaptureSettings({
           <strong>
             {tf("{0} 扩展连接", browser === "edge" ? "Edge" : "Chrome")}
           </strong>
-          <p>
-            {ui("保存网页链接、摘录或所选图片；桌面未运行时留在浏览器队列。")}
-          </p>
+          <></>
         </div>
         <button
           className="button"
@@ -124,15 +121,9 @@ export function BrowserCaptureSettings({
             )
           : ui("尚未启用。安装扩展后，点击连接以完成本机配置。")}
       </p>
-      <p className="subtle">
-        {ui(
-          "Chrome 与 Edge 分别连接；移除仅影响所选浏览器，暂停会同时影响两者。",
-        )}
-      </p>
+      <></>
       {browser === "chrome" && (
-        <p className="subtle">
-          {ui("Chrome 商店版暂未发布；已有开发版可继续连接。")}
-        </p>
+        <></>
       )}
       {status && (
         <div className="capture-connection-tools">
@@ -163,11 +154,7 @@ export function BrowserCaptureSettings({
               {ui("移除本机连接")}
             </button>
           </div>
-          <small className="subtle">
-            {ui(
-              "修复会连接当前程序和资料库；移除仅清理本机连接，不删除资料或浏览器队列。",
-            )}
-          </small>
+          <></>
         </div>
       )}
       {status && (
@@ -195,46 +182,6 @@ function initialDraft(file: LocalFile): WebDraft {
     version: file.version,
     name: file.name,
   };
-}
-
-export function WebSourceFilters({
-  query,
-  onChange,
-}: {
-  query: Query;
-  onChange: (value: Partial<Query>) => void;
-}) {
-  const [host, setHost] = useState(query.sourceHost || "");
-  useEffect(() => setHost(query.sourceHost || ""), [query.sourceHost]);
-  return (
-    <div className="filter-line web-source-filters">
-      <strong>{ui("采集来源")}</strong>
-      <GlideSelect
-        ariaLabel={ui("采集类型")}
-        value={query.captureKind || ""}
-        onChange={(value) => onChange({ captureKind: value })}
-        options={[
-          { value: "", label: ui("全部采集类型") },
-          { value: "web_page", label: ui("网页链接") },
-          { value: "web_excerpt", label: ui("文字摘录") },
-          { value: "web_image", label: ui("网页图片") },
-        ]}
-      />
-      <input
-        aria-label={ui("来源网站域名")}
-        placeholder={ui("来源网站，如 example.com")}
-        value={host}
-        onChange={(e) => setHost(e.target.value)}
-        onBlur={() => onChange({ sourceHost: host.trim() })}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            onChange({ sourceHost: host.trim() });
-          }
-        }}
-      />
-    </div>
-  );
 }
 
 export function WebContent({
@@ -476,9 +423,7 @@ export function WebContent({
       )}
       {mode === "edit" && editable ? (
         <>
-          <p className="subtle">
-            {ui("仅修改阅读副本，原始摘录和来源保持不变。草稿在退出前请保存。")}
-          </p>
+          <></>
           <textarea
             className="web-copy-editor"
             aria-label={ui("阅读正文")}
@@ -505,7 +450,7 @@ export function WebContent({
       ) : text ? (
         <div className="web-excerpt">{highlighted}</div>
       ) : (
-        <p className="muted">{ui("已保存链接与来源信息，未下载网页正文。")}</p>
+        <></>
       )}
       {source.reading && !original && (
         <p className="subtle">
@@ -528,11 +473,7 @@ export function WebContent({
           role="group"
           aria-label={ui("处理阅读副本")}
         >
-          <p>
-            {ui(
-              "重新读取会放弃未保存草稿；恢复原始采集也会移除已保存的阅读副本。",
-            )}
-          </p>
+          <></>
           <button
             className="button quiet"
             disabled={busy}

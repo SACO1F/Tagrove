@@ -1,0 +1,49 @@
+.research-content,
+.research-main,
+.research-section,
+.research-history {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.research-content :is(p, h3, h4, dl, blockquote) { margin: 0; }
+.research-content > [role="status"]:empty { display: none; }
+.research-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 20px;
+}
+.research-main > section, .research-main section > section {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.research-section label { display: grid; gap: 4px; min-width: 0; }
+.research-section :is(input, textarea, select) { min-width: 0; max-width: 100%; font: inherit; }
+.research-cases { min-width: 0; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.research-cases .research-case-option { display: flex; align-items: baseline; }
+.research-cases ul { padding-inline-start: 20px; }
+.research-comparison { overflow: auto; }
+.research-comparison table { border-collapse: collapse; width: 100%; min-width: 26rem; }
+.research-comparison :is(th, td) { border: 1px solid var(--line); padding: 8px; text-align: start; vertical-align: top; }
+.research-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.research-history-item.button {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  text-align: start;
+  white-space: normal;
+}
+.research-history-item[aria-current="true"] { border-color: var(--accent); }
+.research-history-item span, .research-muted { color: var(--muted); }
+.research-error, .research-quote { white-space: pre-wrap; }
+.research-destination { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
+.research-destination dd { margin: 0; }
+.research-excerpts { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.research-excerpts li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.research-excerpts blockquote { margin-top: 4px; }
+@media (max-width: 700px) {
+  .research-layout { grid-template-columns: minmax(0, 1fr); }
+  .research-main { grid-row: 1; }
+}
