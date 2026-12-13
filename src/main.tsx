@@ -20,6 +20,7 @@ import "./design/controls.css";
 import "./design/workspace.css";
 import "./design/surfaces.css";
 import "./design/motion.css";
+import "./workspace-toolbar.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {new URLSearchParams(location.search).has("floating") ? (

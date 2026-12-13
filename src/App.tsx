@@ -1468,9 +1468,12 @@ export default function App() {
               busy={busy}
             />
   );
+  const toolbarMinimum = Math.ceil(400 * Math.max(1, (boot.settings.uiFontSize ?? 13) / 13))
+    + (boot.settings.visualSearchEnabled !== false ? 40 : 0)
+    + (view === "grid" && boot.settings.showColumnControls === true ? 60 : 0);
   const inspectorPane = (
           <InspectorPane
-            minimumContentWidth={projectsOpen ? 440 : 240}
+            minimumContentWidth={projectsOpen ? 440 : toolbarMinimum}
             open={(!projectsOpen && filters) || (inspectorVisible && (!projectsOpen || selected.includes(projectDetailId ?? "")))}
             width={detailWidth}
             onChange={setDetailWidth}
@@ -2219,7 +2222,7 @@ export default function App() {
           inert={facing}
           hidden={workspacePage !== "files"}
         >
-          <WorkspaceFileColumn>
+          <WorkspaceFileColumn minimumWidth={toolbarMinimum}>
             <section className="page-heading">
               <div className="page-title-group">
                 <h1>{ui(currentScope.name)}</h1>

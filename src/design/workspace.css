@@ -268,9 +268,7 @@
   .app-shell .library-tools {
     gap: var(--space-1) var(--space-2);
   }
-  .app-shell .file-tools .facing-entry span {
-    display: none;
-  }
+
 
 }
 @container shiqian-files (max-width: 560px) {
@@ -357,9 +355,7 @@
   .app-shell .library-tools .visual-search:not([open]) {
     padding-block: var(--space-1);
   }
-  .app-shell .workspace-file-column .library-tools .content-meta {
-    flex: 1 1 100%;
-  }
+
 }
 @container filter-details (max-width:380px) {
   .filter-panel .filter-source {
@@ -465,59 +461,5 @@
   }
   :root[lang="en"] .app-shell .sidebar .main-nav button:not(.icon-button) {
     padding-left: 7px;
-  }
-}
-
-/* Inspector width must not change the workspace title or its baseline. */
-:root .app-shell .workspace-file-column > .page-heading {
-  min-height:64px;
-  padding-block:var(--space-4) var(--space-2);
-  align-items:center;
-}
-:root .app-shell .workspace-file-column .page-heading h1 {
-  font-size:var(--type-title); line-height:1.4;
-}
-:root .app-shell .workspace-file-column .library-tools {
-  align-items:flex-start;
-  padding-block:var(--space-1) var(--space-3);
-}
-:root .app-shell .workspace-file-column .library-tools .content-meta {
-  align-items:flex-start;
-  flex-direction:row;
-  flex-wrap:wrap;
-}
-:root .app-shell .library-tools .result-count {min-height:var(--tap);align-items:center;font-size:var(--type-caption)}
-
-:root .app-shell .workspace-file-column > .page-heading {
-  display:flex; flex-wrap:nowrap; height:64px; min-height:64px;
-  padding:16px var(--gutter) 8px;
-}
-:root .app-shell .workspace-file-column .page-title-group {flex:0 1 auto;min-width:0}
-:root .app-shell .workspace-file-column .page-heading h1 {white-space:nowrap;flex:none}
-:root .app-shell .workspace-file-column .library-tools {align-items:flex-start}
-:root .app-shell .workspace-file-column .library-tools .content-meta {align-items:flex-start;align-content:flex-start}
-:root .app-shell .library-tools .result-count {align-self:flex-start;flex:none}
-@container shiqian-files (max-width:560px) {
-  .page-heading .add-button {font-size:0!important;gap:0;padding:8px!important}
-  .page-heading .add-button svg {width:17px;height:17px}
-  .page-heading .add-button svg:last-child {display:none}
-}
-
-/* Do not let legacy wrapping rules change the title group's height. */
-:root .app-shell .workspace-file-column {--gutter:20px}
-:root .app-shell .workspace-file-column > .page-heading .page-title-group {
-  display:flex; flex-wrap:nowrap; align-items:center; height:36.4px;
-  flex:0 1 auto; min-width:0; position:relative;
-}
-:root .app-shell .workspace-file-column > .page-heading .add-wrapper {
-  margin-left:auto; align-self:center;
-}
-@container shiqian-files (max-width:420px) {
-  :root .app-shell .workspace-file-column > .page-heading .heading-search.is-collapsed {
-    position:absolute; top:48px; left:calc(var(--workspace-file-width) - 110px);
-    width:70px; max-width:none; flex-wrap:nowrap;
-  }
-  :root .app-shell .workspace-file-column > .page-heading .page-title-group {
-    flex:0 0 auto;
   }
 }

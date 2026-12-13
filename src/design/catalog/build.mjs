@@ -14,7 +14,8 @@ const read = (file) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const baseline = JSON.parse(read(join(design, "archive.json")));
 // Keep the approved reference immutable. The candidate shares its tokens and scenes.
-const narrow = process.argv.includes("--narrow-header");
+const toolbar = process.argv.includes("--fixed-toolbar");
+const narrow = toolbar || process.argv.includes("--narrow-header");
 const reading = narrow || process.argv.includes("--facing-reading");
 const facing = reading || process.argv.includes("--facing-preview");
 const header = facing || process.argv.includes("--header-segments");
@@ -26,7 +27,9 @@ const patch =
         read(
           join(
             design,
-            narrow
+            toolbar
+              ? "fixed-toolbar.json"
+              : narrow
               ? "narrow-header.json"
               : reading
               ? "facing-reading.json"
@@ -114,6 +117,10 @@ if (reading) archive.screens = {
 if (narrow) archive.screens = {
   "header-240": ["240 px 工作栏", "标题与计数保持纵向位置，搜索移至计数右侧。"],
   "header-428": ["428 px 工作栏", "标题组禁止换行。"],
+};
+if (toolbar) archive.screens = {
+  "toolbar-13-960-End": ["默认字号 · 最小工作区", "两行保持单行，详情栏扩张受工作区最小宽度约束。"],
+  "toolbar-16-960-End": ["大字号 · 最小窗口", "预留更大的工作区，所有按钮保持横向。"],
 };
 const release = join(project, archive.directory);
 const out = release + "-design";

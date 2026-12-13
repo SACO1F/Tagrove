@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-export function WorkspaceFileColumn({ children }: { children: ReactNode }) {
+export function WorkspaceFileColumn({ children, minimumWidth = 400 }: { children: ReactNode; minimumWidth?: number }) {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = root.current;
@@ -17,7 +17,7 @@ export function WorkspaceFileColumn({ children }: { children: ReactNode }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <div className="workspace-file-column" ref={root}>
+    <div className="workspace-file-column" style={{ minWidth: minimumWidth }} ref={root}>
       {children}
     </div>
   );

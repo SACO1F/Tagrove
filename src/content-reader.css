@@ -375,11 +375,11 @@
 }
 .workspace-file-column .page-heading {
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .workspace-file-column .page-title-group {
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .workspace-file-column .add-wrapper {
   margin-left: auto;
@@ -417,9 +417,7 @@
 .workspace-file-column[data-size="narrow"] .page-heading {
   gap: 10px;
 }
-.workspace-file-column[data-size="narrow"] .page-title-group {
-  flex: 1 1 100%;
-}
+
 .workspace-file-column[data-size="narrow"] .gallery-controls {
   margin-left: auto;
 }
@@ -674,13 +672,9 @@
 
 /* 工具栏按实际资料列宽排布，详情栏打开后仍保持完整操作组。 */
 .workspace-file-column[data-size="compact"] .content-meta,
-.workspace-file-column[data-size="narrow"] .content-meta { display:flex; flex-direction:column; align-items:stretch; }
-.app-shell .workspace-file-column:not([data-size="wide"]) .content-meta .file-tools { margin-left:0; width:100%; justify-content:space-between; flex-wrap:wrap; }
 .app-shell .workspace-file-column:not([data-size="wide"]) .sort-control { flex-wrap:nowrap; }
 .workspace-file-column:not([data-size="wide"]) .toolbar { display:flex; flex-wrap:wrap; align-items:center; }
 .workspace-file-column:not([data-size="wide"]) .toolbar .view-controls { margin-left:auto; flex-shrink:0; }
-.workspace-file-column[data-size="narrow"] .page-heading { display:grid; grid-template-columns:1fr; }
-.workspace-file-column[data-size="narrow"] .page-heading .add-wrapper { margin-left:0; justify-self:start; }
 .workspace[data-tags-page="true"] > :not(.tag-management-page) { display:none !important; }
 .tag-management-page { width:100%; height:100%; overflow:auto; background:var(--bg); }
 .tag-management-page > .page-heading { display:flex; align-items:center; justify-content:space-between; }

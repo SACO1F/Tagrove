@@ -1,0 +1,9 @@
+{
+  "designSha256": "2c8b566d3e7626e4613ad603d92e24a56c815b6b74a57de90a5e0a1135e4e063",
+  "status": "固定两行工具栏 · 待验收",
+  "directory": "releases/v0.6.13-fixed-toolbar-20261214",
+  "executable": "Shiqian-v0.6.13-FixedToolbar-Windows-x64.exe",
+  "sha256": "fae98a02a96f62817db41e4200e04f8745d67f64be2145375c12691e96fe602b",
+  "checksumsSha256": "eebb927d5a9f2bf1d8e66491a97a6160b1cc7a6760ca0a6120373a279cf2f5fb",
+  "frontendSha256": "1bdb097d7518126ea5626b027c296a1cb6d8a4e5daf64edbfc28a039c64b8ca1"
+}

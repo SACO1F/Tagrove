@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, message, type Query, type LocalFile } from "./api";
 import { t as ui, tf } from "./i18n";
 import "./visual-search.css";
+import { ScanSearch } from "lucide-react";
 import { GlideSelect } from "./GlideSelect";
 import { projectApi, type Project } from "./projects";
 import { listen } from "@tauri-apps/api/event";
@@ -281,7 +282,7 @@ export function VisualSearch({
       className="visual-search"
       onToggle={(e) => setExpanded(e.currentTarget.open)}
     >
-      <summary>{ui("画面查找 · 实验")}</summary>
+      <summary aria-label={ui("画面查找 · 实验")} data-tooltip={ui("画面查找 · 实验")}><ScanSearch size={15}/><span>{ui("画面查找 · 实验")}</span></summary>
       <></>
       {recovered && (
         <p role="status">

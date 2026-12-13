@@ -64,7 +64,8 @@ export function InspectorPane({
       clearTimeout(timer);
     };
   }, []);
-  const maximum = Math.max(300, Math.min(900, available - minimumContentWidth));
+  const maximum = Math.max(0, Math.min(900, available - minimumContentWidth));
+  const minimum = Math.min(300, maximum);
   const actual = Math.min(width, maximum);
   useLayoutEffect(() => {
     const shell = pane.current?.closest<HTMLElement>(".app-shell");
@@ -91,7 +92,7 @@ export function InspectorPane({
     window.dispatchEvent(new Event("shiqian-continuous-layout"));
   const change = (next: number) => {
     continuous();
-    onChange(next);
+    onChange(inspectorWidth(next));
   };
   const finish = (cancel = false) => {
     const d = drag.current;
@@ -100,7 +101,7 @@ export function InspectorPane({
     setResizing(false);
     continuous();
     if (cancel) onChange(d.preferred);
-    else onCommit(d.current);
+    else onCommit(inspectorWidth(d.current));
   };
   return (
     <div
@@ -117,7 +118,7 @@ export function InspectorPane({
         tabIndex={0}
         aria-label={ui("调整文件详情宽度")}
         aria-orientation="vertical"
-        aria-valuemin={300}
+        aria-valuemin={minimum}
         aria-valuemax={maximum}
         aria-valuenow={actual}
         aria-valuetext={tf("{0} 像素", actual)}
@@ -144,7 +145,7 @@ export function InspectorPane({
           const d = drag.current;
           if (!d || d.pointer !== e.pointerId) return;
           d.current = Math.round(
-            Math.max(300, Math.min(maximum, d.start + d.x - e.clientX)),
+            Math.max(minimum, Math.min(maximum, d.start + d.x - e.clientX)),
           );
           change(d.current);
         }}
@@ -159,7 +160,7 @@ export function InspectorPane({
         onDoubleClick={() => {
           const next = 420;
           change(next);
-          onCommit(next);
+          onCommit(inspectorWidth(next));
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape" && drag.current) {
@@ -184,9 +185,9 @@ export function InspectorPane({
           if (raw === undefined) return;
           e.preventDefault();
           e.stopPropagation();
-          const next = Math.max(300, Math.min(maximum, raw));
+          const next = Math.max(minimum, Math.min(maximum, raw));
           change(next);
-          onCommit(next);
+          onCommit(inspectorWidth(next));
         }}
       />
       {children}
