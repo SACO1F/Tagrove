@@ -1,0 +1,8 @@
+{
+  "status": "浮窗修复 · 待验收",
+  "directory": "releases/v0.6.13-archive-palette-fix-20261213",
+  "executable": "Shiqian-v0.6.13-Archive-PaletteFix-Windows-x64.exe",
+  "sha256": "e7c797e7dec48bfaa18d3aa114f0ac613d0033bcec87cfcb82dd6e4c6e545f69",
+  "checksumsSha256": "daef93ca005d9ed351329dc390dc8e9efbac301970705cc1da3314f7d76b8012",
+  "frontendSha256": "a63723e38d88764f0430c6842d93d1ce2d3db4bb37440d436dde295b33f217ed"
+}

@@ -708,10 +708,18 @@ export default function Floating() {
                     ))}
                   </TagBranch>
                 ))}
-              {!pinned.length && (
-                <></>
-              )}
             </div>
+          </div>
+          <div className="floating-assist">
+            <button
+              className="floating-choose"
+              disabled={!selected || busy}
+              onClick={choose}
+              data-tooltip={presets.tags.find((t) => t.id === selected)?.name}
+            >
+              <ImagePlus size={15} />
+              {ui("选择文件标注")}
+            </button>
             <button
               className="glass-add"
               aria-label={ui("添加标签")}
@@ -737,16 +745,6 @@ export default function Floating() {
             >
               <Plus size={15} />
               {ui("添加标签")}
-            </button>
-          </div>
-          <div className="floating-assist">
-            <button
-              disabled={!selected || busy}
-              onClick={choose}
-              data-tooltip={presets.tags.find((t) => t.id === selected)?.name}
-            >
-              <ImagePlus size={15} />
-              {ui("选择文件标注")}
             </button>
           </div>
           {(busy || dragTag || incoming || status.error) && (

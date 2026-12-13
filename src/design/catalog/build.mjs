@@ -12,7 +12,24 @@ const design = dirname(here);
 const project = resolve(design, "../..");
 const read = (file) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const archive = JSON.parse(read(join(design, "archive.json")));
+const baseline = JSON.parse(read(join(design, "archive.json")));
+// Keep the approved reference immutable. The candidate shares its tokens and scenes.
+const patch = process.argv.includes("--palette-fix")
+  ? JSON.parse(read(join(design, "palette-fix.json")))
+  : null;
+const archive = patch
+  ? {
+      ...baseline,
+      ...patch,
+      screens: {
+        ...baseline.screens,
+        palette: [
+          "独立标签浮窗",
+          "标签列表独立滚动，选择文件标注和添加标签并排放在底部操作栏。",
+        ],
+      },
+    }
+  : baseline;
 const release = join(project, archive.directory);
 const out = release + "-design";
 const checking = process.argv.includes("--check");
@@ -151,7 +168,8 @@ const include = {
   data: JSON.stringify({ tokens, shots }).replaceAll("<", "\\u003c"),
   js: read(join(here, "catalog.js")),
 };
-const html = read(join(here, "template.html")).replace(
+const template = read(join(here, "template.html"));
+const html = (patch ? template.replaceAll("定稿", "修复版") : template).replace(
   /<!-- inject:(\w+) -->/g,
   (_, id) => include[id],
 );

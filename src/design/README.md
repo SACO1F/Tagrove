@@ -6,6 +6,20 @@
 
 以上相对链接指向本地交付物。仓库忽略 `releases/`，设计源文件和定稿标识保存在本目录中。
 
+## 浮窗修复版 · 待验收
+
+原定稿源码保存在本地分支 `codex/archive-baseline-20261213` 的提交 `d5f3947`。修复分支 `codex/archive-palette-fix-20261213` 沿用原设计变量与版本号，另存[修复版标识](palette-fix.json)和[修复版图册](../../releases/v0.6.13-archive-palette-fix-20261213-design/index.html)。按 EXE 校验值区分两个构建。
+
+- [浮窗](../Floating.tsx)的标签列表单独滚动。选择文件标注、添加标签并排保留在底部操作栏，禁止覆盖标签命中区。布局见 [floating.css](../floating.css)，紧凑高度适配见 [apple-style.css](../apple-style.css)。
+- 使用 [check-floating-actions.cjs](../../scripts/check-floating-actions.cjs) 在独立测试库中检查标签选择、新增、滚动到底和窗口缩放。脚本使用 Playwright，可通过环境变量 `PLAYWRIGHT_MODULE` 指向本地已有模块。
+- 在修复分支运行下列命令。文末原版复核命令适用于原定稿前端产物。两份图册分别读取对应验收目录。
+
+```powershell
+npm run build
+node src/design/catalog/build.mjs --palette-fix --check
+node scripts/check-floating-actions.cjs releases/v0.6.13-archive-palette-fix-20261213/Shiqian-v0.6.13-Archive-PaletteFix-Windows-x64.exe
+```
+
 ## 定稿依据
 
 | 项目 | 值 |

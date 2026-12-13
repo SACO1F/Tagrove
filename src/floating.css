@@ -99,7 +99,7 @@
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 9px;
   align-content: start;
-  padding: 2px 20px 78px;
+  padding: 2px var(--space-5) var(--space-2);
   overflow: auto;
   height: 100%;
   min-height: 0;
@@ -262,17 +262,16 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.floating-add-row {
-  padding: 12px 20px 6px;
-}
 .glass-add {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 100%;
-  height: 40px;
-  border-radius: 12px;
+  min-height: var(--space-10);
+  min-width: min(44%, 132px);
+  padding: var(--space-2) var(--space-3);
+  font-weight: 550;
+  border-radius: var(--radius-preview);
   background: var(--panel);
   border: 1px solid var(--control-edge);
   color: var(--accent);
@@ -287,17 +286,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 6px 20px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  border-top: 1px solid var(--line);
 }
-.floating-assist button {
+.floating-assist svg {
+  flex-shrink: 0;
+}
+.floating-choose {
   display: flex;
   align-items: center;
   gap: 5px;
   color: var(--accent);
   font-size: calc(11px * var(--ui-font-scale, 1));
-  padding: 5px 0;
-  white-space: nowrap;
+  min-width: 0;
+  min-height: var(--tap);
+  text-align: left;
+  padding: var(--space-1) 0;
 }
 .floating-assist > span {
   font-size: calc(10px * var(--ui-font-scale, 1));
