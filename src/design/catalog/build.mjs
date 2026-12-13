@@ -14,7 +14,8 @@ const read = (file) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const baseline = JSON.parse(read(join(design, "archive.json")));
 // Keep the approved reference immutable. The candidate shares its tokens and scenes.
-const facing = process.argv.includes("--facing-preview");
+const reading = process.argv.includes("--facing-reading");
+const facing = reading || process.argv.includes("--facing-preview");
 const header = facing || process.argv.includes("--header-segments");
 const workspace = header || process.argv.includes("--workspace");
 const calendar = workspace || process.argv.includes("--calendar");
@@ -24,7 +25,9 @@ const patch =
         read(
           join(
             design,
-            facing
+            reading
+              ? "facing-reading.json"
+              : facing
               ? "facing-preview.json"
               : header
               ? "header-segments.json"
@@ -98,6 +101,12 @@ if (header) archive.screens = {
 if (facing) archive.screens = {
   "facing-pages": ["对页预览", "按需读取图片与文档预览，不依赖缩略图是否预先缓存。"],
   "shared-tag": ["继续探索", "统一下拉选择器，关闭菜单后方向键继续翻阅。"],
+};
+if (reading) archive.screens = {
+  "tag-rename": ["标签重命名", "统一名称按钮尺寸与编辑状态。"],
+  header: ["窄栏标题", "标题与资料数量保留相对位置，底部状态栏移除。"],
+  "image-reader": ["图片阅读", "滚动与 Ctrl 滚轮缩放，无额外工具栏。"],
+  "pdf-reader": ["PDF 阅读", "复用连续阅读器，隐藏顶部工具栏。"],
 };
 const release = join(project, archive.directory);
 const out = release + "-design";

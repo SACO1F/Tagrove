@@ -1,0 +1,9 @@
+{
+  "designSha256": "9615e6c0fe4ccd66e0364c4f69f4f7cb4d6dac912ab5e4001f61b6c453b2d56a",
+  "status": "对页连续阅读 · 待验收",
+  "directory": "releases/v0.6.13-facing-reading-20261214",
+  "executable": "Shiqian-v0.6.13-FacingReading-Windows-x64.exe",
+  "sha256": "2bb8dbe2934c4e8cf38633affba0698c3d881edfd0247273660ff6faf6580343",
+  "checksumsSha256": "862e1d523497d29e7e9a71e840aa6c56529c2091d6584dd4bd497fa1cef6d86f",
+  "frontendSha256": "abc979818d793866906ac62cf8f6f1ca54fc20dd92cbc42a369a449e8e819aec"
+}

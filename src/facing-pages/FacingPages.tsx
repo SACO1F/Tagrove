@@ -61,6 +61,7 @@ export function FacingPages({
     right: selected[1],
   }));
   const pin = cursor.pin;
+  const [visited, setVisited] = useState<string[]>([]);
   const spreads = useMemo(() => {
     const focus = pin?.id ?? cursor.focus;
     const related =
@@ -86,6 +87,12 @@ export function FacingPages({
     ),
   );
   const pair = spreads[index];
+  useLayoutEffect(() => {
+    if (!pair) return;
+    setVisited(old => [...new Set([...old, pair.left.id, pair.right.id])]);
+  }, [pair?.left.id, pair?.right.id]);
+  const deck = [...new Set([...visited, ...(pair ? [pair.left.id, pair.right.id] : [])])];
+
   const move = (offset: number) => {
     if (spreads.length < 2) return;
     const next = spreads[(index + offset + spreads.length) % spreads.length];
@@ -170,20 +177,23 @@ export function FacingPages({
               </nav>
             </div>
             <div className="fp-spread">
-              {(["left", "right"] as const).map((side) => {
-                const item = pair[side],
-                  fixed = pin?.id === item.id;
+              {deck.map(id => {
+                const item = items.find(item => item.id === id);
+                if (!item) return null;
+                const side = pair.left.id === id ? "left" : pair.right.id === id ? "right" : undefined;
+                const fixed = pin?.id === item.id;
                 const toggle = () =>
                   setCursor({
                     topic: pair.topic.id,
                     focus: fixed ? pair.left.id : item.id,
                     left: pair.left.id,
                     right: pair.right.id,
-                    pin: fixed ? undefined : { id: item.id, side },
+                    pin: fixed ? undefined : { id: item.id, side: side ?? "left" },
                   });
                 return (
                   <FacingPageItem
-                    key={side}
+                    key={item.id}
+                    side={side}
                     item={item}
                     fixed={fixed}
                     onPin={toggle}
@@ -246,6 +256,7 @@ export function FacingPages({
 
 function FacingPageItem({
   item,
+  side,
   preview,
   fixed,
   topic,
@@ -255,6 +266,7 @@ function FacingPageItem({
   canFollow,
 }: {
   item: PageItem;
+  side?: "left" | "right";
   preview?: ReactNode;
   fixed: boolean;
   topic: string;
@@ -266,7 +278,7 @@ function FacingPageItem({
   const available = item.status === "available";
   const pinLabel = fixed ? t("取消固定") : t("固定此页");
   return (
-    <article className="fp-page" data-fixed={fixed}>
+    <article className="fp-page" data-fixed={fixed} hidden={!side} style={{order:side === "left" ? 0 : 1}}>
       <div className="fp-art" key={item.id}>
         {available && preview ? (
           preview

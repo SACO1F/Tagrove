@@ -275,3 +275,9 @@
 .fp-art .fp-reader img {position:static;height:auto}
 .fp-reader .content-reader {height:100%;min-height:0}
 .fp-picker .glide-select-trigger {min-width:140px;max-width:260px}
+
+.fp-page[hidden] {display:none}
+.fp-art .fp-reader :is(.reader-toolbar,.reader-save-state,.html-toolbar,.html-reader-toolbar,.pdf-toolbar,.image-reader-toolbar,.office-layout-toolbar,.office-reader-toolbar,.ocr-reader-summary) {display:none}
+.fp-art .fp-reader .web-browser-toolbar .reader-mode-control {display:none}
+.fp-reader :is(.pdf-reader,.image-content-reader,.document-text-reader,.html-reader) {height:100%;min-height:0;flex:1}
+.fp-reader .pdf-surface,.fp-reader .image-reader-viewport {min-height:0}

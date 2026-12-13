@@ -2205,9 +2205,7 @@ export default function App() {
             renderPreview={(id) => {
               const file = facingData.files.get(id);
               if (!file) return null;
-              return file.kind === "image" || file.kind === "pdf"
-                ? <Preview key={file.id} file={file} large />
-                : <div className="fp-reader"><ContentReader key={file.id} file={file} editable={false} onSaved={() => {}} /></div>;
+              return <div className="fp-reader"><ContentReader key={file.id} file={file} editable={false} onSaved={() => {}} /></div>;
             }}
             onPreview={(id) => {
               const file = facingData.files.get(id);
@@ -2734,68 +2732,7 @@ export default function App() {
           </WorkspaceFileColumn>
           {!projectsOpen && inspectorPane}
         </div>
-        <footer
-          className="statusbar"
-          inert={facing}
-          hidden={workspacePage !== "files"}
-        >
-          <button
-            className="task-entry"
-            onClick={() => setModal("tasks")}
-            aria-label={ui("查看后台任务")}
-          >
-            {tasks?.transfer.busy ? (
-              <LoaderCircle size={13} className="spin" />
-            ) : (
-              <Clock3 size={13} />
-            )}
-            {tasks?.transfer.busy ? tasks.transfer.phase : ui("任务")}
-            {!!tasks?.ai.failed && (
-              <small>
-                {tasks.ai.failed} {ui("失败")}
-              </small>
-            )}
-          </button>
-          {boot.notice && (
-            <button
-              className="recovery-entry"
-              onClick={() => setModal("recovery")}
-            >
-              {ui("恢复提示")}
-            </button>
-          )}
-          <span>
-            {job && !job.done ? (
-              <>
-                <LoaderCircle size={13} className="spin" />
-                {ui("正在加入 · 已处理")}
-                {job.processed} {ui("个")}
-                <button onClick={() => run(() => api("import.cancel"))}>
-                  {ui("取消")}
-                </button>
-              </>
-            ) : job ? (
-              <>
-                <Check size={13} />
-                {job.cancelled ? ui("已停止加入") : ui("加入完成")}{" "}
-                {ui("· 新增")}
-                {job.added} {ui("个")}
-                <button onClick={() => setModal("import")}>
-                  {ui("查看详情")}
-                </button>
-              </>
-            ) : (
-              <>{boot.settings.ai?.enabled ? ui("AI 自动标注已开启") : ""}</>
-            )}
-          </span>
-          <span>
-            {ui("Ctrl 多选")}
-            <span className="separator">·</span>
-            {ui("Space 预览")}
-            <span className="separator">·</span>
-            {ui("Ctrl A 全选 / 取消全选 · Ctrl Z 撤销")}
-          </span>
-        </footer>
+
       </main>
       {modal === "quick-tag" && (
         <Modal title={ui("添加标签")} onClose={() => setModal("")}>

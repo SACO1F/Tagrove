@@ -487,3 +487,18 @@
   flex-wrap:wrap;
 }
 :root .app-shell .library-tools .result-count {min-height:var(--tap);align-items:center;font-size:var(--type-caption)}
+
+:root .app-shell .workspace-file-column > .page-heading {
+  display:flex; flex-wrap:nowrap; height:64px; min-height:64px;
+  padding:16px var(--gutter) 8px;
+}
+:root .app-shell .workspace-file-column .page-title-group {flex:0 1 auto;min-width:0}
+:root .app-shell .workspace-file-column .page-heading h1 {white-space:nowrap;flex:none}
+:root .app-shell .workspace-file-column .library-tools {align-items:flex-start}
+:root .app-shell .workspace-file-column .library-tools .content-meta {align-items:flex-start;align-content:flex-start}
+:root .app-shell .library-tools .result-count {align-self:flex-start;flex:none}
+@container shiqian-files (max-width:560px) {
+  .page-heading .add-button {font-size:0!important;gap:0;padding:8px!important}
+  .page-heading .add-button svg {width:17px;height:17px}
+  .page-heading .add-button svg:last-child {display:none}
+}
