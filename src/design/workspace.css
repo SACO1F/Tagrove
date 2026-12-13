@@ -502,3 +502,22 @@
   .page-heading .add-button svg {width:17px;height:17px}
   .page-heading .add-button svg:last-child {display:none}
 }
+
+/* Do not let legacy wrapping rules change the title group's height. */
+:root .app-shell .workspace-file-column {--gutter:20px}
+:root .app-shell .workspace-file-column > .page-heading .page-title-group {
+  display:flex; flex-wrap:nowrap; align-items:center; height:36.4px;
+  flex:0 1 auto; min-width:0; position:relative;
+}
+:root .app-shell .workspace-file-column > .page-heading .add-wrapper {
+  margin-left:auto; align-self:center;
+}
+@container shiqian-files (max-width:420px) {
+  :root .app-shell .workspace-file-column > .page-heading .heading-search.is-collapsed {
+    position:absolute; top:48px; left:calc(var(--workspace-file-width) - 110px);
+    width:70px; max-width:none; flex-wrap:nowrap;
+  }
+  :root .app-shell .workspace-file-column > .page-heading .page-title-group {
+    flex:0 0 auto;
+  }
+}

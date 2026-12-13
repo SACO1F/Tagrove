@@ -1,0 +1,9 @@
+{
+  "designSha256": "c4aa1280aa360b9b2f4f42899ab7f5ef26dd35bf8905d9ddf67b519e77486136",
+  "status": "极窄标题栏 · 待验收",
+  "directory": "releases/v0.6.13-narrow-header-20261214",
+  "executable": "Shiqian-v0.6.13-NarrowHeader-Windows-x64.exe",
+  "sha256": "3aff8992196741c15941d4bf838b7fbb31ef83c81ad0a8a9c9c75c8783a0ad91",
+  "checksumsSha256": "9f775d854f3aecf88bd7c8dabcc43499d4e9ce947b8d1c223b82dc42f98ac68c",
+  "frontendSha256": "7669ac72b7bd4131317513ed9c2d636ebc18222110ea7972e2df72aa4351981e"
+}
