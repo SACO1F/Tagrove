@@ -67,24 +67,8 @@
   position: relative;
   min-width: 0;
 }
-.fp-picker span {
+.fp-picker > span {
   flex: none;
-}
-:root .fp-picker select {
-  appearance: none;
-
-  min-width: 0;
-  max-width: min(42cqi, 420px);
-  padding-right: var(--space-8);
-  font-size: var(--type-control);
-  cursor: pointer;
-  background: var(--panel);
-  color: var(--ink);
-}
-.fp-picker svg {
-  position: absolute;
-  right: var(--space-2);
-  pointer-events: none;
 }
 .fp-surface {
   flex: 1;
@@ -285,3 +269,9 @@
     animation: none;
   }
 }
+
+.fp-art > .preview-placeholder {width:100%;height:100%;min-height:220px}
+.fp-art > .fp-reader {position:absolute;inset:1px;overflow:auto;background:var(--panel);min-width:0;display:flex;flex-direction:column}
+.fp-art .fp-reader img {position:static;height:auto}
+.fp-reader .content-reader {height:100%;min-height:0}
+.fp-picker .glide-select-trigger {min-width:140px;max-width:260px}

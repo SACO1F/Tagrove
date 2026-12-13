@@ -111,7 +111,7 @@ import {
   ImportDetails,
   QuickTagPanel,
 } from "./components";
-import { Preview, clearPreviews, cachedThumbnail } from "./preview";
+import { Preview, clearPreviews } from "./preview";
 import { isHtml } from "./HtmlReader";
 import { isOfficePreview } from "./OfficeReader";
 import { ExportTagDialog } from "./ExportTagDialog";
@@ -2202,9 +2202,12 @@ export default function App() {
             loading={loading}
             selected={selected}
             included={query.include}
-            thumbnail={(id) => {
+            renderPreview={(id) => {
               const file = facingData.files.get(id);
-              return file && cachedThumbnail(file);
+              if (!file) return null;
+              return file.kind === "image" || file.kind === "pdf"
+                ? <Preview key={file.id} file={file} large />
+                : <div className="fp-reader"><ContentReader key={file.id} file={file} editable={false} onSaved={() => {}} /></div>;
             }}
             onPreview={(id) => {
               const file = facingData.files.get(id);

@@ -1,9 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
   BookOpen,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Pin,
@@ -20,6 +19,7 @@ import {
   type Pin as PagePin,
 } from "./pairing";
 import "./facing-pages.css";
+import { GlideSelect } from "../GlideSelect";
 
 type Props = {
   items: readonly PageItem[];
@@ -27,7 +27,7 @@ type Props = {
   loading: boolean;
   selected: readonly string[];
   included: readonly string[];
-  thumbnail: (id: string) => string | undefined;
+  renderPreview: (id: string) => ReactNode;
   onPreview: (id: string) => void;
   onBack: () => void;
 };
@@ -45,7 +45,7 @@ export function FacingPages({
   loading,
   selected,
   included,
-  thumbnail,
+  renderPreview,
   onPreview,
   onBack,
 }: Props) {
@@ -101,25 +101,26 @@ export function FacingPages({
     setCursor({ topic, focus, pin });
     surface.current?.scrollTo({ top: 0 });
   }
+  useEffect(() => {
+    const keyboard = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey ||
+          target.closest('[role="dialog"], input, textarea, [contenteditable="true"], [role="listbox"]') ||
+          target.closest('[role="combobox"][aria-expanded="true"]')) return;
+      if (!["Escape", "ArrowRight", "ArrowLeft"].includes(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") onBack();
+      else move(e.key === "ArrowLeft" ? -1 : 1);
+    };
+    document.addEventListener("keydown", keyboard);
+    return () => document.removeEventListener("keydown", keyboard);
+  });
   return (
     <section
       className="facing-pages"
       aria-label={t("对页")}
-      onKeyDown={(e) => {
-        if (
-          e.nativeEvent.isComposing ||
-          e.altKey ||
-          e.ctrlKey ||
-          e.metaKey ||
-          (e.target instanceof HTMLSelectElement && e.key !== "Escape")
-        )
-          return;
-        if (!["Escape", "ArrowRight", "ArrowLeft"].includes(e.key)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.key === "Escape") onBack();
-        else move(e.key === "ArrowLeft" ? -1 : 1);
-      }}
+
     >
       <header className="fp-bar">
         <button ref={home} onClick={onBack}>
@@ -187,7 +188,7 @@ export function FacingPages({
                     fixed={fixed}
                     onPin={toggle}
                     topic={pair.topic.id}
-                    picture={thumbnail(item.id)}
+                    preview={renderPreview(item.id)}
                     onOpen={() => onPreview(item.id)}
                     follow={(id) =>
                       setCursor({
@@ -203,22 +204,17 @@ export function FacingPages({
             </div>
           </div>
           <footer className="fp-footer">
-            <label className="fp-picker">
+            <div className="fp-picker">
               <span>{t("继续探索")}</span>
-              <select
+              <GlideSelect
+                ariaLabel={t("继续探索")}
                 value={pair.topic.id}
-                onChange={(e) => follow(e.target.value)}
-              >
-                {Array.from(groups.values())
-                  .filter((g) => !pin || g.items.some((i) => i.id === pin.id))
-                  .map((g) => (
-                    <option value={g.topic.id} key={g.topic.id}>
-                      {g.topic.name}
-                    </option>
-                  ))}
-              </select>
-              <ChevronDown size={14} />
-            </label>
+                onChange={follow}
+                options={Array.from(groups.values())
+                  .filter(g => !pin || g.items.some(i => i.id === pin.id))
+                  .map(g => ({value:g.topic.id,label:g.topic.name}))}
+              />
+            </div>
             <span>
               {pin && spreads.length === 1
                 ? t("取消固定可查看其他组合")
@@ -250,7 +246,7 @@ export function FacingPages({
 
 function FacingPageItem({
   item,
-  picture,
+  preview,
   fixed,
   topic,
   onPin,
@@ -259,7 +255,7 @@ function FacingPageItem({
   canFollow,
 }: {
   item: PageItem;
-  picture?: string;
+  preview?: ReactNode;
   fixed: boolean;
   topic: string;
   onPin: () => void;
@@ -272,8 +268,8 @@ function FacingPageItem({
   return (
     <article className="fp-page" data-fixed={fixed}>
       <div className="fp-art" key={item.id}>
-        {available && picture ? (
-          <img src={picture} alt={item.name} draggable="false" />
+        {available && preview ? (
+          preview
         ) : (
           <div className="fp-paper">
             <FileGlyph extension={item.extension} />

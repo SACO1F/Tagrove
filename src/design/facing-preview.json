@@ -1,0 +1,9 @@
+{
+  "designSha256": "374985e45bc5eefe0ac205ff10947ae3708c5731faaaef23f41560ea2cd85bed",
+  "status": "对页预览 · 待验收",
+  "directory": "releases/v0.6.13-facing-preview-20261213",
+  "executable": "Shiqian-v0.6.13-FacingPreview-Windows-x64.exe",
+  "sha256": "ee44ea5f77ca0bcb2a6c927ae6e604a90e68cfa90cf3e42df9fffaa6a3591048",
+  "checksumsSha256": "114c6b43824860560d851097b6f661d34d7ec319cd7b08e4f83b50313ad6e948",
+  "frontendSha256": "75dc9cfef99051d61ea3d38de84836400190453c065d6f060bd6eb5edbce9990"
+}

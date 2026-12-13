@@ -14,7 +14,8 @@ const read = (file) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const baseline = JSON.parse(read(join(design, "archive.json")));
 // Keep the approved reference immutable. The candidate shares its tokens and scenes.
-const header = process.argv.includes("--header-segments");
+const facing = process.argv.includes("--facing-preview");
+const header = facing || process.argv.includes("--header-segments");
 const workspace = header || process.argv.includes("--workspace");
 const calendar = workspace || process.argv.includes("--calendar");
 const patch =
@@ -23,7 +24,9 @@ const patch =
         read(
           join(
             design,
-            header
+            facing
+              ? "facing-preview.json"
+              : header
               ? "header-segments.json"
               : workspace
               ? "workspace.json"
@@ -91,6 +94,10 @@ const archive = patch
 if (header) archive.screens = {
   segments: ["详情标签", "单个滑块在内容、标注和信息之间连续移动。"],
   "calendar-segments": ["日期依据", "日历沿用共享分段控件，标题与计数保持字号。"],
+};
+if (facing) archive.screens = {
+  "facing-pages": ["对页预览", "按需读取图片与文档预览，不依赖缩略图是否预先缓存。"],
+  "shared-tag": ["继续探索", "统一下拉选择器，关闭菜单后方向键继续翻阅。"],
 };
 const release = join(project, archive.directory);
 const out = release + "-design";
