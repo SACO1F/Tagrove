@@ -1,4 +1,6 @@
 import { ProjectGraph } from "./ProjectGraph";
+import { MaterialCalendar } from "./calendar/MaterialCalendar";
+import type { Basis, CalendarCursor } from "./calendar/dates";
 import { hasConfirmedGraphTags } from "./graphLayout";
 import { SettingsPage, SettingsGroup } from "./SettingsPage";
 import { usePreviewPreload } from "./usePreviewPreload";
@@ -232,6 +234,7 @@ function FileBoard({ files, selected, onSelect, onOpen }: {
 }
 
 export function FilesView({
+  initialBasis = "added",
   preloadActive = true,
   onPreview,
   files: inputFiles,
@@ -259,6 +262,7 @@ export function FilesView({
   onReset,
 }: {
   preloadActive?: boolean;
+  initialBasis?: Basis;
   onPreview?: (file: LocalFile) => void;
   files: LocalFile[];
   contentQuery: string;
@@ -271,7 +275,7 @@ export function FilesView({
   onColumnCapacity: (capacity: number) => void;
   selected: string[];
   focusOnResize: boolean;
-  onSelect: (f: LocalFile, e: React.MouseEvent) => void;
+  onSelect: (f: LocalFile, e: React.MouseEvent, range?: LocalFile[]) => void;
   onInspect?: (file: LocalFile) => void;
   showPhysicsControls?: boolean;
   edgeStyle?: "curve" | "straight";
@@ -300,6 +304,7 @@ export function FilesView({
     [inputFiles, contentQuery],
   );
   const listColumns = useListColumns();
+  const [calendar, setCalendar] = useState<CalendarCursor>({ basis: initialBasis });
   const scroll = useRef<HTMLDivElement>(null);
   usePreviewPreload(scroll, files, view, preloadActive);
   const layout = useRef<HTMLDivElement>(null);
@@ -407,15 +412,16 @@ export function FilesView({
       key={view}
       className={`file-area ${view === "graph" ? "is-graph-view" : ""}`}
       ref={scroll}
-      role="listbox"
+      role={view === "calendar" ? "region" : "listbox"}
       aria-label={ui("文件结果")}
-      aria-multiselectable="true"
+      aria-multiselectable={view === "calendar" ? undefined : true}
       tabIndex={0}
       onScroll={() => {
         const el = scroll.current;
         if (el) offsets.current[view] = el.scrollTop;
         if (
           el &&
+          view !== "calendar" &&
           hasMore &&
           !loading &&
           el.scrollHeight - el.scrollTop - el.clientHeight < 400
@@ -465,6 +471,19 @@ export function FilesView({
             />
 
           </>
+        ) : view === "calendar" && (files.length > 0 || loading) ? (
+          <MaterialCalendar
+            files={files}
+            total={total}
+            selected={selected}
+            cursor={calendar}
+            onChange={setCalendar}
+            onSelect={onSelect}
+            onOpen={onOpen}
+            loading={loading}
+            hasMore={hasMore}
+            onMore={onMore}
+          />
         ) : files.length === 0 && view !== "board" ? (
           <div className="empty-state">
             <div className="empty-art">

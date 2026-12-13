@@ -44,10 +44,12 @@ async function check() {
       );
     }
     await api("floating.save", { ids });
-    await api("floating.open");
-    const f =
-      ctx.pages().find((p) => p.url().includes("floating")) ||
-      (await ctx.waitForEvent("page"));
+    // The page can be created before floating.open returns, still at about:blank.
+    const [f] = await Promise.all([
+      ctx.waitForEvent("page"),
+      api("floating.open"),
+    ]);
+    await f.waitForURL(/floating/);
     f.setDefaultTimeout(5000);
     const errors = [];
     f.on("pageerror", (error) => errors.push(String(error)));

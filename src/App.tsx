@@ -64,6 +64,7 @@ import {
   Settings,
   Tags,
   LayoutGrid,
+  CalendarDays,
   Columns3,
   List,
   PanelLeftClose,
@@ -1140,7 +1141,7 @@ export default function App() {
       tell(msg("恢复完成。恢复前的标注已保存在 {0}", restored.recoveryBackup));
       await api("refresh");
     });
-  const select = (f: LocalFile, e: React.MouseEvent) => {
+  const select = (f: LocalFile, e: React.MouseEvent, range = results.files) => {
     if (!inspectorVisible || (selected.length === 1 && selected[0] === f.id))
       galleryLayoutCapture.current?.();
     void flush().catch((error) => tell(message(error), true));
@@ -1152,13 +1153,13 @@ export default function App() {
     }
     setSelected((old) => {
       if (e.shiftKey && anchor.current) {
-        const a = results.files.findIndex((x) => x.id === anchor.current),
-          b = results.files.findIndex((x) => x.id === f.id);
-        if (a >= 0)
+        const a = range.findIndex((x) => x.id === anchor.current),
+          b = range.findIndex((x) => x.id === f.id);
+        if (a >= 0 && b >= 0)
           return [
             ...new Set([
               ...(e.ctrlKey ? old : []),
-              ...results.files
+              ...range
                 .slice(Math.min(a, b), Math.max(a, b) + 1)
                 .map((x) => x.id),
             ]),
@@ -1310,6 +1311,7 @@ export default function App() {
         setFilterVisibility("closed");
         setNaturalPreview(false);
       }
+      if (target.closest(".calendar-controls, .calendar-month, .calendar-more")) return;
       if (e.key === " " && single && inFiles) {
         e.preventDefault();
         setQuick(single);
@@ -2558,6 +2560,19 @@ export default function App() {
                       >
                         <Columns3 size={17} />
                       </button>
+                      <button
+                        className="icon-button"
+                        aria-label={ui("资料日历")}
+                        data-tooltip={ui("资料日历")}
+                        aria-pressed={view === "calendar"}
+                        onClick={() => {
+                          const next = { ...views, [query.scope]: "calendar" };
+                          setViews(next);
+                          setSetting("views", next);
+                        }}
+                      >
+                        <CalendarDays size={17} />
+                      </button>
                     </div>
                     <button type="button" className="facing-entry" ref={facingButton}
                       aria-label={ui("对页")} data-tooltip={ui("按共同标签翻阅对页")}
@@ -2607,6 +2622,7 @@ export default function App() {
                 }
                 total={results.total}
                 view={view}
+                initialBasis={query.dateBasis === "modified" ? "modified" : "added"}
                 density={density}
                 galleryColumns={galleryColumns}
                 layoutCapture={galleryLayoutCapture}

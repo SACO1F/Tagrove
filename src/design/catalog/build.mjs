@@ -14,9 +14,13 @@ const read = (file) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const baseline = JSON.parse(read(join(design, "archive.json")));
 // Keep the approved reference immutable. The candidate shares its tokens and scenes.
-const patch = process.argv.includes("--palette-fix")
-  ? JSON.parse(read(join(design, "palette-fix.json")))
-  : null;
+const calendar = process.argv.includes("--calendar");
+const patch =
+  calendar || process.argv.includes("--palette-fix")
+    ? JSON.parse(
+        read(join(design, calendar ? "calendar.json" : "palette-fix.json")),
+      )
+    : null;
 const archive = patch
   ? {
       ...baseline,
@@ -27,6 +31,28 @@ const archive = patch
           "独立标签浮窗",
           "标签列表独立滚动，选择文件标注和添加标签并排放在底部操作栏。",
         ],
+        ...(calendar && {
+          calendar: [
+            "资料日历",
+            "按加入时间或修改时间浏览，选择日期查看当天资料。",
+          ],
+          "calendar-dark": [
+            "资料日历 · 英文深色",
+            "检查月份、缩略图和选中日期在深色主题下的对比度。",
+          ],
+          "calendar-inspector": [
+            "日历与详情",
+            "选择资料后保留日期和当日资料区。",
+          ],
+          "calendar-small": [
+            "资料日历 · 小窗口",
+            "小窗口减少缩略图，保留有资料日期的标记。",
+          ],
+          "calendar-small-inspector": [
+            "日历与详情 · 窄栏",
+            "详情展开后改为上下排列，操作栏下方独立留白。",
+          ],
+        }),
       },
     }
   : baseline;
@@ -169,10 +195,9 @@ const include = {
   js: read(join(here, "catalog.js")),
 };
 const template = read(join(here, "template.html"));
-const html = (patch ? template.replaceAll("定稿", "修复版") : template).replace(
-  /<!-- inject:(\w+) -->/g,
-  (_, id) => include[id],
-);
+const html = (
+  patch ? template.replaceAll("定稿", calendar ? "日历版" : "修复版") : template
+).replace(/<!-- inject:(\w+) -->/g, (_, id) => include[id]);
 assert(!html.includes("<!-- inject:") && html.includes(shots[0].src));
 const artifacts = {
   "index.html": html,

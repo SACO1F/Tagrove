@@ -2472,3 +2472,13 @@ Object.assign(english, {
   "已固定": "Pinned",
   "查看资料": "View file",
 });
+
+Object.assign(english, {
+  "资料日历": "Library calendar",
+  "跳转到有资料的月份": "Jump to a month with files",
+  "日期未知": "Unknown date",
+  "这一天没有资料": "No files on this day",
+  "已加载的资料中没有这一天的记录": "No files on this day in the loaded results",
+  "回到最近有资料的一天": "Go to the latest day with files",
+  "继续查看当天资料（剩余 {0} 份）": "Show more from this day ({0} left)",
+});

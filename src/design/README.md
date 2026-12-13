@@ -6,7 +6,23 @@
 
 以上相对链接指向本地交付物。仓库忽略 `releases/`，设计源文件和定稿标识保存在本目录中。
 
-## 浮窗修复版 · 待验收
+## 资料日历 · 新视图验收
+
+基于已验收的浮窗修复版 `7f9ed00`，日历作为第五个工作区视图接入，入口位于看板右侧。见[本次构建标识](calendar.json)、[19 个画面的离线图册](../../releases/v0.6.13-calendar-20261213-design/index.html)及[验收说明](../../releases/v0.6.13-calendar-20261213/验收说明.md)。
+
+- [日期计算](../calendar/dates.ts)按系统本地日期分组，周一为首列。默认按加入时间，筛选依据为修改时间时跟随筛选。缺少日期的资料可从“日期未知”查看。当前加载范围和全量计数同时显示。
+- [日历视图](../calendar/MaterialCalendar.tsx)保留原结果顺序，复用缩略图、选择与打开行为。月份标题可跳转到已有资料的月份，方向键逐日或逐周切换。切换日期依据时定位到该依据下最近有资料的一天。
+- [局部样式](../calendar/calendar.css)引用既有主题与设计变量。宽栏按约 61∶39 分配月历和当日资料，窄栏改为上下排列。屏幕较矮或列宽受限时改用日期标记。保留底部批量操作空间。
+- [日期测试](../../scripts/check-calendar-dates.mjs)覆盖跨年、闰月、时区和大数据量。[桌面回归](../../scripts/check-calendar-native.cjs)使用隔离库和 Playwright，可另传测试图片目录。原版和浮窗版的离线图册保留各自交付时的版本信息。
+
+```powershell
+npm run build
+node scripts/check-calendar-dates.mjs
+node src/design/catalog/build.mjs --calendar --check
+node scripts/check-calendar-native.cjs releases/v0.6.13-calendar-20261213/Shiqian-v0.6.13-Calendar-Windows-x64.exe
+```
+
+## 浮窗修复版 · 已验收
 
 原定稿源码保存在本地分支 `codex/archive-baseline-20261213` 的提交 `d5f3947`。修复分支 `codex/archive-palette-fix-20261213` 沿用原设计变量与版本号，另存[修复版标识](palette-fix.json)和[修复版图册](../../releases/v0.6.13-archive-palette-fix-20261213-design/index.html)。按 EXE 校验值区分两个构建。
 
