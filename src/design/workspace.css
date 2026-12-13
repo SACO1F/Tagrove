@@ -374,28 +374,10 @@
   }
 }
 
-/* The list's size column and the action group must never occupy the same pixels. */
-.app-shell .content-body:has([data-layout="list"]) {
-  flex-direction: column;
-}
-.app-shell
-  .content-body:has([data-layout="list"])
-  > .workspace-floating-actions:not([hidden]) {
-  position: relative;
-  inset: auto;
-  order: -1;
-  flex: none;
-  padding: var(--space-1) var(--gutter);
-  border-bottom: 1px solid var(--line-soft);
-  --floating-action-height: 38px;
-}
-:root .app-shell .content-body:has([data-layout="list"]) .tag-fab {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-:root .app-shell .content-body:has([data-layout="list"]) .tag-fab:hover {
-  background: var(--accent-soft);
+/* Reserve the bottom edge for the same actions used by the other views. */
+.app-shell .workspace-file-column .file-area:has([data-layout="list"]) {
+  margin-bottom: calc(var(--space-12) + var(--space-5));
+  padding-bottom: var(--space-2);
 }
 
 .masonry-art:has(.archive-leaf) {
@@ -459,42 +441,6 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-}
-.app-shell .workspace-floating-actions[hidden] {
-  display: none;
-}
-:root .app-shell .library-tools .tag-fab {
-  display: inline-flex;
-  position: static;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  margin: 0;
-  transform: none;
-  background: transparent;
-  box-shadow: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  line-height: 1.4;
-  height: 34px;
-  padding: 0 var(--space-2);
-  font-weight: var(--weight-medium);
-  font-size: var(--type-control);
-  color: var(--ink);
-  white-space: nowrap;
-}
-:root .app-shell .library-tools .tag-fab svg {
-  width: 16px;
-  height: 16px;
-}
-:root .app-shell .library-tools .tag-fab:hover {
-  border-color: var(--accent-edge);
-  background: var(--panel);
-}
-@container shiqian-files (max-width:760px) {
-  .app-shell .library-tools .tag-fab span {
-    display: none;
-  }
 }
 @container shiqian-files (max-width:350px) {
   .app-shell .layout-actions {

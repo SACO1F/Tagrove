@@ -1,0 +1,9 @@
+{
+  "designSha256": "b25aee4a66895944e801758a36be6b547b84fa8c2c0a192bb60771d5f3f772ff",
+  "status": "工作区与新建项目 · 待验收",
+  "directory": "releases/v0.6.13-workspace-20261213",
+  "executable": "Shiqian-v0.6.13-Workspace-Windows-x64.exe",
+  "sha256": "c8cb587db597f515aa89045ec9549f4d18ffcdfce77f80c8448a3eb29d0df0a5",
+  "checksumsSha256": "a5731550e782cae0e78241aedbc76cc564e2df35052564d73f2f0b416050455f",
+  "frontendSha256": "47d00446b014c868c453403d771ea8815cd37fe788c819f7df7987d87286932d"
+}

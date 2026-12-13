@@ -14,11 +14,21 @@ const read = (file) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const baseline = JSON.parse(read(join(design, "archive.json")));
 // Keep the approved reference immutable. The candidate shares its tokens and scenes.
-const calendar = process.argv.includes("--calendar");
+const workspace = process.argv.includes("--workspace");
+const calendar = workspace || process.argv.includes("--calendar");
 const patch =
   calendar || process.argv.includes("--palette-fix")
     ? JSON.parse(
-        read(join(design, calendar ? "calendar.json" : "palette-fix.json")),
+        read(
+          join(
+            design,
+            workspace
+              ? "workspace.json"
+              : calendar
+                ? "calendar.json"
+                : "palette-fix.json",
+          ),
+        ),
       )
     : null;
 const archive = patch
@@ -52,6 +62,25 @@ const archive = patch
             "日历与详情 · 窄栏",
             "详情展开后改为上下排列，操作栏下方独立留白。",
           ],
+        }),
+        ...(workspace && {
+          list: ["资料列表", "添加标签常驻右下角，滚动区域为底部操作留白。"],
+          "list-selected": ["列表选中态", "整行强调，缩略图不再叠加复选框。"],
+          "graph-selected": [
+            "图谱定位",
+            "从其他视图带入当前文件，展开对应分组并高亮文件。",
+          ],
+          "graph-compact": ["图谱窄栏", "相机控制固定左下角，批量操作避让。"],
+          "calendar-detail": [
+            "当日资料",
+            "日期使用齐线等宽数字，资料数量靠右对齐。",
+          ],
+          "new-project": ["新建项目", "填写名称与可选目标，右侧预览项目节点。"],
+          "new-project-compact": [
+            "新建项目 · 窄栏",
+            "隐藏示意图并优先保留表单。",
+          ],
+          "new-project-switcher": ["已有项目", "顶部保留项目选择与刷新入口。"],
         }),
       },
     }
@@ -196,7 +225,12 @@ const include = {
 };
 const template = read(join(here, "template.html"));
 const html = (
-  patch ? template.replaceAll("定稿", calendar ? "日历版" : "修复版") : template
+  patch
+    ? template.replaceAll(
+        "定稿",
+        workspace ? "工作区版" : calendar ? "日历版" : "修复版",
+      )
+    : template
 ).replace(/<!-- inject:(\w+) -->/g, (_, id) => include[id]);
 assert(!html.includes("<!-- inject:") && html.includes(shots[0].src));
 const artifacts = {

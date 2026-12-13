@@ -2482,3 +2482,12 @@ Object.assign(english, {
   "回到最近有资料的一天": "Go to the latest day with files",
   "继续查看当天资料（剩余 {0} 份）": "Show more from this day ({0} left)",
 });
+
+Object.assign(english, {
+  "选填": "Optional",
+  "例如，江畔建筑调研": "For example, Riverside architecture",
+  "项目名称不能超过 120 个字符。": "Use up to 120 characters for the project name.",
+  "记录你想解决的问题，或需要收集的资料。": "What do you want to explore or collect?",
+  "项目目标超过 16 KiB，请缩短内容。": "Shorten the project goal to 16 KiB or less.",
+  "项目图谱预览": "Project graph preview",
+});

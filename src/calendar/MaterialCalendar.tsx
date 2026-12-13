@@ -291,8 +291,22 @@ export function MaterialCalendar({
         </div>
         <div className="calendar-day">
           <header aria-live="polite">
-            <h2>{active ? labels.short.format(active) : ui("日期未知")}</h2>
-            <span>{tf("{0} 份资料", items.length)}</span>
+            <h2>
+              {active
+                ? labels.short
+                    .formatToParts(active)
+                    .map(({ type, value }) =>
+                      type === "literal" && lang === "zh-CN" ? (
+                        <span key={value}>{value}</span>
+                      ) : (
+                        value
+                      ),
+                    )
+                : ui("日期未知")}
+            </h2>
+            <span className="calendar-day-count">
+              {tf("{0} 份资料", items.length)}
+            </span>
           </header>
           <div className="calendar-scroll" key={basis + active}>
             {items.length > 0 ? (

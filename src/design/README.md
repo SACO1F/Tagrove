@@ -6,6 +6,21 @@
 
 以上相对链接指向本地交付物。仓库忽略 `releases/`，设计源文件和定稿标识保存在本目录中。
 
+## 工作区与新建项目 · 本次验收
+
+基于日历版 `3eebba7`。见[本次标识](workspace.json)、[离线图册](../../releases/v0.6.13-workspace-20261213-design/index.html)与[验收说明](../../releases/v0.6.13-workspace-20261213/验收说明.md)。历史版本的复核命令需要使用相应提交的设计源码和构建产物。
+
+- [图谱](../ProjectGraph.tsx)仅在进入视图时接收详情文件。多标签资料优先展开第一个所属分组，文件只显示一次，用户随后可以自由收起。暂无可用分组的当前文件显示在临时“待整理”节点中。不会向文件写入标签。
+- [图谱快捷操作](../project-graph.css)固定在左下角。工作栏不超过 610 px 时，批量操作栏单独上移一行避让。列表沿用通用底部操作，选中状态只强调行。
+- [日历](../calendar/calendar.css)的当日标题采用界面字体、齐线等宽数字和较小的中文单位。资料数量右对齐。月份标题沿用原衬线字体。
+- [新建项目](../ProjectComposer.tsx)集中填写名称和选填目标。右侧是示意图，随名称变化，不创建任何成员。[项目区域](../project-composer.css)不超过 780 px 时优先显示表单。目标可在已有项目中查看与编辑。
+
+```powershell
+npm run build
+node src/design/catalog/build.mjs --workspace --check
+node scripts/check-workspace-native.cjs releases/v0.6.13-workspace-20261213/Shiqian-v0.6.13-Workspace-Windows-x64.exe
+```
+
 ## 资料日历 · 新视图验收
 
 基于已验收的浮窗修复版 `7f9ed00`，日历作为第五个工作区视图接入，入口位于看板右侧。见[本次构建标识](calendar.json)、[19 个画面的离线图册](../../releases/v0.6.13-calendar-20261213-design/index.html)及[验收说明](../../releases/v0.6.13-calendar-20261213/验收说明.md)。
@@ -56,7 +71,7 @@ node scripts/check-floating-actions.cjs releases/v0.6.13-archive-palette-fix-202
 | [accents.ts](accents.ts) | 12 套强调色的 ID、名称、深浅色值和默认选项。偏好设置与主窗口、浮窗共同使用 |
 | [tag-colors.css](tag-colors.css) | 6 套标签底色与文字色、用户自定义颜色在深浅主题下的混色规则 |
 | [controls.css](controls.css) | 按钮、焦点、菜单、对话框、状态栏、批量操作及空状态 |
-| [workspace.css](workspace.css) | 导航、工具区、四种资料视图、文字封面、列表动作位置与窄容器规则 |
+| [workspace.css](workspace.css) | 导航、工具区、资料视图、文字封面、列表动作位置与窄容器规则 |
 | [surfaces.css](surfaces.css) | 阅读器、筛选、设置、审核、标签管理、图谱与独立浮窗 |
 | [motion.css](motion.css) | 共享的悬停、按压、进场和减少动态效果规则 |
 | [catalog/](catalog/) | 离线参考页的模板、脚本、样式和生成工具。桌面程序不导入此目录 |
@@ -85,7 +100,7 @@ node scripts/check-floating-actions.cjs releases/v0.6.13-archive-palette-fix-202
 | 场景 | 需要保持的状态与边界 |
 | --- | --- |
 | 主工作区 | 左侧导航和标签索引、页标题与搜索、紧邻视图切换的对页入口、底部任务状态。默认布局不引入新导航层 |
-| 瀑布流与列表 | 选中图片使用强调色轮廓。列表无选中项时添加标签在工具区，选中后批量操作独占一行，避免挡住文件大小列 |
+| 瀑布流与列表 | 瀑布流选中图片使用强调色轮廓。列表选中时强调整行，添加标签常驻右下，批量操作居中，文件滚动区在操作栏上方结束 |
 | 资料宽度响应 | [资料列](../WorkspaceFileColumn.tsx) 在 360、660 px 分档，宽档左右页边距 20 px，其余 12 px。工具区另有 760、560、420、350 px 容器规则 |
 | 阅读与筛选 | 复用右侧面板。保留详情宽度、内容／标注／信息分组、筛选条件、焦点和草稿生命周期 |
 | 对页 | [独立样式](../facing-pages/facing-pages.css) 消费共享变量。容器 730 px 及以下单列，500 px 及以下简化说明。返回后保持选择和滚动位置 |

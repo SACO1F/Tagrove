@@ -26,6 +26,7 @@ import {
   type ProjectMemberDetail,
 } from "./projects";
 import "./projects.css";
+import { ProjectComposer } from "./ProjectComposer";
 
 export function ProjectsWorkspace({
   active,
@@ -194,6 +195,7 @@ export function ProjectsWorkspace({
         ))
       )
         return;
+      onClearFileDetails?.();
       setEditing("");
       setCreating(true);
       setName("");
@@ -246,9 +248,9 @@ export function ProjectsWorkspace({
           e.stopPropagation();
       }}
     >
-      <div ref={layoutBounds} className={`projects-layout ${workspaceView === "graph" && !creating ? "is-floating-graph" : ""}`}>
+      <div ref={layoutBounds} className={`projects-layout ${creating ? "is-creating" : ""} ${workspaceView === "graph" && !creating ? "is-floating-graph" : ""}`}>
         <FloatingProjectPanel heightStorageKey="shiqian-project-graph-panel-height" panelControl={graphPanel} bounds={layoutBounds} floating={workspaceView === "graph" && !creating} projectName={p?.name} projectState={p?.state}>
-          <div className="project-switcher">
+          {(!creating || projects.length > 0) && <div className="project-switcher">
             <GlideSelect
               ariaLabel={ui("项目列表")}
               value={pid}
@@ -273,7 +275,7 @@ export function ProjectsWorkspace({
             >
               <RefreshCw size={15} />
             </button>
-          </div>
+          </div>}
           <div className="project-sidebar-summary" ref={setSidebarHost} />
           <div
             className="project-sidebar-graph"
@@ -310,10 +312,14 @@ export function ProjectsWorkspace({
               sidebarHost,
             )}
           {creating ? (
-            <form
-              className="project-editor project-create"
-              onSubmit={(e) => {
-                e.preventDefault();
+            <ProjectComposer
+              name={name}
+              goal={goal}
+              busy={busy}
+              setName={setName}
+              setGoal={setGoal}
+              onCancel={() => setCreating(false)}
+              onCreate={() => {
                 void work(async () => {
                   const result = await projectApi.create({ name, goal });
                   setCreating(false);
@@ -325,40 +331,7 @@ export function ProjectsWorkspace({
                   );
                 });
               }}
-            >
-              <h2>{ui("新建项目")}</h2>
-              <label>
-                {ui("项目名称")}
-                <input
-                  aria-label={ui("项目名称")}
-                  autoFocus
-                  required
-                  maxLength={240}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  disabled={busy}
-                />
-              </label>
-              
-              <></>
-              <div className="project-actions">
-                <button
-                  type="submit"
-                  className="button primary"
-                  disabled={busy || !name.trim()}
-                >
-                  {ui("创建项目")}
-                </button>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy}
-                  onClick={() => setCreating(false)}
-                >
-                  {ui("取消")}
-                </button>
-              </div>
-            </form>
+            />
           ) : p ? (
             <>
               {sidebarHost &&
@@ -416,6 +389,12 @@ export function ProjectsWorkspace({
                         </button>
                       </div>
                     </header>
+                    {p.goal && !editing && (
+                      <details className="project-goal-section">
+                        <summary>{ui("项目目标")}</summary>
+                        <p className="project-goal">{p.goal}</p>
+                      </details>
+                    )}
                     {changed && !loading && (
                       <p className="project-muted" role="status">
                         {ui("资料库已更新；刷新可查看最新项目内容。")}
@@ -452,7 +431,14 @@ export function ProjectsWorkspace({
                             }
                           />
                         </label>
-                        
+                        <label>
+                          {ui("项目目标")}
+                          <textarea
+                            value={draft.goal}
+                            disabled={busy}
+                            onChange={(e) => setDraft({ ...draft, goal: e.target.value })}
+                          />
+                        </label>
                         <div className="project-actions">
                           <button
                             className="button primary"

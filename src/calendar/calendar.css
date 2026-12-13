@@ -176,7 +176,8 @@
 .calendar-num {
   display: grid;
   place-items: center;
-  font: var(--type-heading) var(--font-editorial);
+  font: var(--weight-medium) var(--type-body) var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
   border-radius: 50%;
   width: 26px;
   height: 26px;
@@ -251,13 +252,29 @@
   padding-left: var(--calendar-gap);
 }
 .calendar-day header {
-  gap: var(--space-3);
+  justify-content: space-between;
+  gap: var(--space-2);
   color: var(--muted);
   font-size: var(--type-caption);
   margin-bottom: var(--space-3);
 }
 .calendar-day h2 {
-  font-size: clamp(20px, 2.5cqi, 34px);
+  font: var(--weight-strong)
+    clamp(var(--type-section), 2.15cqi, var(--type-title)) / 1.25 var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+.calendar-day h2 span {
+  font-size: 0.76em;
+  font-weight: var(--weight-medium);
+  margin-inline: 0.12em 0.32em;
+}
+.calendar-day-count {
+  font: var(--weight-medium) var(--type-control) var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  padding-right: var(--space-2);
 }
 .calendar-scroll {
   overflow: auto;

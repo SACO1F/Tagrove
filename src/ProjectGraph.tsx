@@ -305,6 +305,7 @@ export function ProjectGraph({
   onRead,
   onInspect,
   libraryFiles,
+  entryFileId,
   libraryTotal,
   sidebarTarget,
   panelControl,
@@ -327,6 +328,7 @@ export function ProjectGraph({
   hasMore?: boolean;
   loadingMore?: boolean;
   libraryFiles?: LocalFile[];
+  entryFileId?: string;
   libraryTotal?: number;
   project: Project;
   refreshVersion: number;
@@ -350,6 +352,9 @@ export function ProjectGraph({
   const [readLimit, setReadLimit] = useState(200);
   const [groupLimit, setGroupLimit] = useState(60);
   const [metadata, setMetadata] = useState<LocalFile[]>([]);
+  // Capture the handoff once. Later clicks and collapses belong to the graph.
+  const [entry] = useState(() => libraryFiles ? entryFileId : undefined);
+  const pendingEntry = useRef(entry);
   const viewMemoryKey = `shiqian-project-view:v1:${memoryNamespace}:${project.id}`;
   const [savedView] = useState(() => libraryFiles ? null : readProjectView<{ expanded?: unknown; groupMode?: string; nodeLimit?: number } | null>(viewMemoryKey, null));
   const [nodeLimit, setNodeLimit] = useState(() => typeof savedView?.nodeLimit === "number" && Number.isFinite(savedView.nodeLimit) ? Math.max(60, Math.min(5000, savedView.nodeLimit)) : 60);
@@ -445,12 +450,14 @@ export function ProjectGraph({
     >();
     for (const member of visible) {
       const file = metadata.find((file) => file.id === member.fileId);
-      if (!hasConfirmedGraphTags(file)) continue;
+      const confirmed = hasConfirmedGraphTags(file);
+      if (!confirmed && member.fileId !== entry) continue;
+      // Locate an unfiled selection without projecting unconfirmed AI tags.
       const categories =
         groupMode === "tags"
-          ? file?.tags?.length
+          ? confirmed && file?.tags?.length
             ? file.tags.map((tag) => ({ id: tag.id, name: tag.name }))
-            : [{ id: "untagged", name: ui("未分类") }]
+            : [{ id: "untagged", name: ui("待整理") }]
           : [
               {
                 id: file?.parent || "unknown",
@@ -466,8 +473,30 @@ export function ProjectGraph({
         result.get(id)!.members.push(member);
       }
     }
-    return [...result.values()];
-  }, [members, metadata, search, groupMode]);
+    const ordered = [...result.values()];
+    // Keep the existing graph budgets even when the file falls past the first page.
+    if (entry) {
+      const index = ordered.findIndex(group =>
+        group.members.some(member => member.fileId === entry),
+      );
+      if (index >= 0) {
+        const group = ordered[index];
+        if (index >= groupLimit) ordered.unshift(...ordered.splice(index, 1));
+        const at = group.members.findIndex(member => member.fileId === entry);
+        if (at >= nodeLimit) group.members.unshift(...group.members.splice(at, 1));
+      }
+    }
+    return ordered;
+  }, [members, metadata, search, groupMode, entry, groupLimit, nodeLimit]);
+  useLayoutEffect(() => {
+    const id = pendingEntry.current;
+    if (!id) return;
+    const parent = groups.find(group => group.members.some(m => m.fileId === id));
+    if (!parent) return;
+    pendingEntry.current = undefined;
+    setExpanded(previous => new Set(previous).add(parent.id));
+    setSelected("file:" + id);
+  }, [groups]);
   const [pendingGroups, setPendingGroups] = useState(new Set<string>());
   const expansionTickets = useRef(new Map<string, symbol>());
   useEffect(() => {

@@ -1,0 +1,188 @@
+:root .projects-host .projects-layout.is-creating {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  container: project-create / inline-size;
+}
+:root .app-shell .projects-layout.is-creating .project-directory {
+  display: block;
+  width: 100%;
+  max-height: 140px;
+  overflow: auto;
+  padding: 0;
+  background: var(--bg);
+  border: 0;
+}
+.projects-layout.is-creating .project-panel-content {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.projects-layout.is-creating .project-switcher {
+  width: min(280px, 100%);
+  padding: var(--space-3) var(--space-5);
+}
+.projects-layout.is-creating .project-sidebar-summary:not(:empty) {
+  flex: 1 1 260px;
+  padding: var(--space-3) var(--space-5);
+}
+.projects-layout.is-creating .project-detail {
+  display: flex;
+  overflow: auto;
+  min-height: 0;
+  padding: clamp(20px, 5cqi, 72px);
+}
+.project-editor.project-create {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 940px;
+  min-width: 0;
+  margin: auto;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  gap: clamp(32px, 6cqi, 84px);
+  align-items: stretch;
+}
+.project-fields {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-6);
+}
+.project-fields h2 {
+  margin: 0 0 var(--space-2);
+  font: var(--weight-strong) var(--type-display)/1.25 var(--font-ui);
+  letter-spacing: -0.035em;
+}
+.project-fields label > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-weight: var(--weight-strong);
+}
+.project-fields label small {
+  color: var(--muted);
+  font: normal var(--type-caption) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.project-fields label em {
+  color: var(--danger);
+  font: normal var(--type-caption) var(--font-ui);
+}
+.project-fields :is(input, textarea) {
+  background: var(--panel);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+  font-size: var(--type-body);
+}
+.project-fields :is(input, textarea):focus-visible {
+  border-color: var(--accent);
+  outline: 3px solid var(--accent-soft);
+  outline-offset: 0;
+}
+.project-fields .project-actions {
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.project-fields .project-actions button {
+  min-height: var(--space-10);
+  padding-inline: var(--space-4);
+}
+.project-sketch {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-popover);
+  background:
+    radial-gradient(var(--graph-dot) 1px, transparent 1.2px) center/18px 18px,
+    var(--sidebar);
+}
+.project-sketch > div {
+  width: min(100%, 350px);
+  aspect-ratio: 320/300;
+  position: relative;
+}
+.project-sketch > div > svg {
+  width: 100%;
+  height: 100%;
+  stroke: var(--accent-edge);
+}
+.project-sketch :is(i, strong) {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  box-shadow: var(--control-shadow);
+}
+.project-sketch i {
+  background: var(--panel);
+  color: var(--muted);
+  width: var(--space-12);
+  height: var(--space-10);
+  border-radius: var(--radius-preview);
+  border: 1px solid var(--line);
+}
+.project-sketch i:first-of-type {
+  left: 20%;
+  top: 21%;
+}
+.project-sketch i:nth-of-type(2) {
+  left: 82%;
+  top: 29%;
+}
+.project-sketch i:last-of-type {
+  left: 39%;
+  top: 85%;
+}
+.project-sketch strong {
+  left: 50%;
+  top: 50%;
+  width: 35%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: var(--space-3);
+  color: var(--on-accent);
+  background: var(--accent);
+  text-align: center;
+  box-shadow:
+    0 0 0 5px var(--panel),
+    var(--shadow-lift);
+  font-size: var(--type-body);
+}
+.project-sketch strong span {
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.project-sketch small {
+  font-size: var(--type-caption);
+  color: var(--muted);
+  background: var(--sidebar);
+  padding: var(--space-1) var(--space-2);
+}
+@container project-create (max-width:780px) {
+  .project-editor.project-create {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 520px;
+  }
+  .project-sketch {
+    display: none;
+  }
+  .project-fields {
+    gap: var(--space-4);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .project-create {
+    animation: surface-reveal var(--time-enter) var(--ease-enter);
+  }
+}

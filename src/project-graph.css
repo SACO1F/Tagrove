@@ -755,6 +755,12 @@ button.graph-material-image .graph-material-art {
   fill: none;
 }
 
-.content-body:has(.floating-batch-actions) .graph-keyboard-controls {
-  bottom: 48px;
+/* Keep the camera controls anchored even when the inspector takes space. */
+@container shiqian-files (max-width: 610px) {
+  .app-shell .content-body:has(.is-graph-view) .floating-batch-actions {
+    position: absolute;
+    grid-column: 1 / -1;
+    justify-self: center;
+    bottom: calc(var(--floating-action-height) + var(--space-2));
+  }
 }

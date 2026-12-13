@@ -83,7 +83,7 @@ import { MasonryGallery } from "./MasonryGallery";
 import { TagSource } from "./TagSource";
 import { FileTagsHover } from "./FileTagsHover";
 import { AutoTagSettings } from "./AutoTagSettings";
-import { SelectionCheck, reducedMotion, useTagArrival } from "./microMotion";
+import { reducedMotion, useTagArrival } from "./microMotion";
 import { AiTaskStatus } from "./TaskStatus";
 import { BackupStatus } from "./SupportPanel";
 
@@ -234,6 +234,7 @@ function FileBoard({ files, selected, onSelect, onOpen }: {
 }
 
 export function FilesView({
+  graphEntryFileId,
   initialBasis = "added",
   preloadActive = true,
   onPreview,
@@ -263,6 +264,7 @@ export function FilesView({
 }: {
   preloadActive?: boolean;
   initialBasis?: Basis;
+  graphEntryFileId?: string;
   onPreview?: (file: LocalFile) => void;
   files: LocalFile[];
   contentQuery: string;
@@ -456,6 +458,7 @@ export function FilesView({
               refreshVersion={0}
               libraryTotal={total}
               libraryFiles={files}
+              entryFileId={graphEntryFileId}
               showPhysicsControls={showPhysicsControls}
                   edgeStyle={edgeStyle}
                   singleFocus={singleFocus}
@@ -580,10 +583,6 @@ export function FilesView({
                               className={`file-art ${f.kind !== "image" && f.kind !== "pdf" ? "is-glyph" : ""}`}
                             >
                               <Preview file={f} compact />
-                              <SelectionCheck
-                                checked={selected.includes(f.id)}
-                                small
-                              />
                             </span>
                             <span className="file-description">
                               <span className="file-name" data-tooltip={f.name}>

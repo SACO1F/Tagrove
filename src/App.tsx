@@ -1567,7 +1567,6 @@ export default function App() {
             )}
           </InspectorPane>
   );
-  const inlineTagAction = view === "list" && !selected.length;
   const tagAction = (
     <button
       className="tag-fab"
@@ -2579,7 +2578,6 @@ export default function App() {
                       onClick={() => setFacing(true)}>
                       <BookOpen size={16} /><span>{ui("对页")}</span>
                     </button>
-                    {inlineTagAction && tagAction}
                   </div>
                 </div>
               </div>
@@ -2622,6 +2620,7 @@ export default function App() {
                 }
                 total={results.total}
                 view={view}
+                graphEntryFileId={!filters ? single?.id : undefined}
                 initialBasis={query.dateBasis === "modified" ? "modified" : "added"}
                 density={density}
                 galleryColumns={galleryColumns}
@@ -2644,7 +2643,7 @@ export default function App() {
                 }
                 onReset={resetFilters}
               />
-              <div className="workspace-floating-actions" hidden={inlineTagAction}>
+              <div className="workspace-floating-actions">
                 {selected.length > 0 && (
                   <div className="selection-actions floating-batch-actions" role="toolbar" aria-label={ui("批量操作")}>
                     <span className="batch-count">{tf("已选 {0} 项", selected.length)}</span>
@@ -2726,7 +2725,7 @@ export default function App() {
                   </WarmTooltip>
                   </div>
                 )}
-                {!inlineTagAction && tagAction}
+                {tagAction}
               </div>
             </div>
           </WorkspaceFileColumn>
