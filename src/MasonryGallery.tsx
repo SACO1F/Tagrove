@@ -9,8 +9,9 @@ import {
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Star, AlertCircle } from "lucide-react";
-import { type LocalFile, statusNames } from "./api";
+import { type LocalFile, statusNames, date } from "./api";
 import { Preview, previewKey, previewRatio } from "./preview";
+import { isOfficePreview } from "./OfficeReader";
 import { TagSource } from "./TagSource";
 import { tagTone, tagStyle } from "./tagColors";
 import { ContentSnippet } from "./TextIndex";
@@ -69,12 +70,31 @@ function GalleryCard({
         }}
       >
         <span className="masonry-art" style={{ aspectRatio: ratio }}>
-          <Preview
-            file={file}
-            onDimensions={(width, height) => {
-              if (width > 0 && height > 0) setRatio(width / height);
-            }}
-          />
+          {file.kind === "text" &&
+          file.status === "available" &&
+          !isOfficePreview(file) ? (
+            <span className="archive-leaf" aria-hidden="true">
+              <span>
+                {file.extension.toUpperCase()}
+                <time>{date(file.modified)}</time>
+              </span>
+              <strong>{file.name.replace(/\.[^.]+$/, "")}</strong>
+              <small>
+                {file.note ||
+                  file.tags
+                    .slice(0, 3)
+                    .map((tag) => tag.name)
+                    .join(" · ")}
+              </small>
+            </span>
+          ) : (
+            <Preview
+              file={file}
+              onDimensions={(width, height) => {
+                if (width > 0 && height > 0) setRatio(width / height);
+              }}
+            />
+          )}
           <SelectionCheck checked={selected} />
           {file.tags.some((t) => t.source === "ai" && !t.ai?.confirmed) && (
             <span

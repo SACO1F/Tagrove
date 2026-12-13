@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>拾签 · 桌面视觉规范</title>
+<style>/* embedded stylesheet */
+<!-- inject:css -->
+</style>
+</head>
+<body>
+<header id="bar">
+  <div class="wrap">
+    <a class="brand" href="#overview"><img alt="" src="<!-- inject:icon -->" width="35" height="35"><strong>拾签</strong><span>设计目录</span></a>
+    <nav aria-label="目录">
+      <a href="#overview">总览</a><a href="#color">色彩</a><a href="#type">排版</a><a href="#geometry">尺寸</a><a href="#motion">动效</a><a href="#screens">实机图册</a>
+    </nav>
+    <div class="tools">
+      <button id="theme" aria-label="切换深浅主题"></button>
+      <select id="accent" aria-label="强调色"></select>
+      <select id="size" aria-label="界面字号">
+        <option value="12">12 px</option><option value="13" selected>13 px</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option>
+      </select>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section id="overview">
+    <div class="lead">
+      <div>
+        <div class="eyebrow">TAGROVE <span>/</span> ARCHIVE</div>
+        <h1 id="name"></h1>
+        <div class="stamp"><span id="status"></span> <span id="version"></span></div>
+        <p>暖灰工作面衬托资料，强调色标明焦点。正文沿用系统字体，文字封面与对页标题使用衬线字。</p>
+        <div class="heroActions">
+          <a class="cta" href="#screens">浏览实机图册 <span>↘</span></a>
+          <button id="digest" title="复制定稿 EXE 的 SHA256">复制 SHA256</button>
+        </div>
+      </div>
+      <figure><button class="cover" title="放大对页实机图" aria-label="放大对页实机图"></button>
+        <figcaption><span id="coverTitle"></span><span>1360 × 870</span></figcaption>
+      </figure>
+    </div>
+    <div id="identity"><div><strong id="exe"></strong><code id="hash"></code></div><p>主题与字号只作用于规范示例。图册保留原始截图，所有设置仅在当前页面生效。</p></div>
+  </section>
+  <section id="color">
+    <div class="heading"><h2>色彩与标签</h2><p>点击色块复制 CSS 变量名。下方可切换强调色。</p></div>
+    <div class="colors" id="surfaces"></div>
+    <h3>可选强调色</h3>
+    <div class="colors" id="accents"></div>
+    <div class="specimen">
+      <div><h3>标签色</h3><p>按标签身份稳定分配，独立于界面强调色。</p></div>
+      <div id="tones"></div>
+    </div>
+    <div class="specimen">
+      <div><h3>表面层级</h3><p>控件、悬浮操作与弹出层分别使用三档阴影。</p></div>
+      <div id="depth"></div>
+    </div>
+  </section>
+  <section id="type">
+    <div class="heading"><h2>字体与数字</h2><p>右上角可切换 12 至 16 px 的基础字号，右列显示实际计算值。</p></div>
+    <div id="faces"></div><div id="scale"></div>
+  </section>
+  <section id="geometry">
+    <div class="heading"><h2>尺寸与布局</h2><p>资料栏按可用宽度响应，窗口与容器的阈值分开维护。</p></div>
+    <div class="measure"><div><h3>间距</h3><div id="spaces"></div></div><div><h3>圆角</h3><div id="radii"></div></div></div>
+    <dl class="rules">
+      <div><dt>主窗口</dt><dd>默认 1360 × 870，最小 960 × 640。顶部保留窗口控制，底部保留任务和状态。</dd></div>
+      <div><dt>侧栏与详情</dt><dd>侧栏默认 216 px，可调 180–360 px，收起后 68 px。详情默认 420 px，可调 300–900 px，实际宽度还受剩余空间限制。</dd></div>
+      <div><dt>资料区</dt><dd>宽度从 660 px 起使用较宽页边距。760 px 及以下精简视图工具文字，420 px 及以下收紧排序区。列表保留横向滚动。</dd></div>
+      <div><dt>对页</dt><dd>按对页自身宽度排布。730 px 及以下单列阅读，500 px 及以下收起次要说明，保留返回与翻页。</dd></div>
+    </dl>
+  </section>
+  <section id="motion">
+    <div class="heading"><h2>动效节奏</h2><p id="motionHint"></p></div>
+    <div id="timings"></div>
+    <div id="curves"></div>
+  </section>
+  <section id="screens">
+    <div class="heading"><h2>实机图册</h2><p id="shotHint"></p></div>
+    <div id="gallery"></div>
+  </section>
+  <footer><span>拾签　/　桌面视觉规范</span><a href="#overview">返回顶部 ↑</a></footer>
+</main>
+<dialog id="viewer" aria-label="定稿实机图">
+  <div class="frame"><strong id="shotName"></strong><span id="counter"></span>
+    <button id="previous" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button><button id="close">关闭</button>
+  </div>
+  <button class="full" title="切换实际尺寸" aria-label="切换实际尺寸"></button>
+  <p id="caption"></p>
+</dialog>
+<div role="status" id="message" hidden></div>
+<script id="data" type="application/json"><!-- inject:data --></script>
+<script><!-- inject:js --></script>
+</body></html>

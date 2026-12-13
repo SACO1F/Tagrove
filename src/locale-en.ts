@@ -2451,3 +2451,24 @@ Object.assign(english, {
   "本机解析并应用筛选，无需模型": "Filters are interpreted and applied locally without a model.",
   "仅填写域名，不包含协议、端口或路径": "Enter only a domain, without a protocol, port, or path.",
 });
+
+Object.assign(english, {
+  "对页": "Facing pages",
+  "按共同标签翻阅对页": "Browse pairs with shared tags",
+  "返回资料": "Back to files",
+  "正在更新资料": "Updating files",
+  "共同标签 · {0} 份资料": "Shared tag · {0} files",
+  "翻阅对页": "Browse pairs",
+  "上一组": "Previous pair",
+  "下一组": "Next pair",
+  "继续探索": "Explore by tag",
+  "取消固定可查看其他组合": "Unpin to see other pairs",
+  "← → 翻阅　Esc 返回": "← → Browse · Esc Back",
+  "让两份资料，从同一枚标签相遇。": "Connect two files with a shared tag.",
+  "加入至少两份资料，为它们添加相同的普通标签。": "Add at least two files and give them the same regular tag.",
+  "当前已加载的资料没有共同的已确认普通标签。试试其他筛选条件。": "No confirmed regular tags are shared by the loaded files. Try other filters.",
+  "取消固定": "Unpin",
+  "固定此页": "Pin page",
+  "已固定": "Pinned",
+  "查看资料": "View file",
+});

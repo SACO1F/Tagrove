@@ -1,0 +1,41 @@
+/* The root font scale comes from the existing 12–16 preference. */
+:root {
+  --font-ui:
+    "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI",
+    "Microsoft YaHei", sans-serif;
+  --font-editorial: Georgia, "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+  --font-code: "Cascadia Mono", Consolas, monospace;
+  --type-caption: 0.923rem;
+  --type-control: 1rem;
+  --type-body: 1.077rem;
+  --type-heading: 1.23rem;
+  --type-section: 1.54rem;
+  --type-title: 2rem;
+  --type-display: 2.46rem;
+  --weight-medium: 500;
+  --weight-strong: 600;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --radius-tag: 5px;
+  --radius-control: 8px;
+  --radius-preview: 11px;
+  --radius-popover: 15px;
+  --tap: 32px;
+  --window-corner-radius: var(--radius-preview);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --time-press: 80ms;
+  --time-hover: 120ms;
+  --time-enter: 200ms;
+  --time-panel: 240ms;
+  --time-turn: 280ms;
+  --focus-ring: 2px solid var(--accent);
+}

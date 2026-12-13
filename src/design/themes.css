@@ -1,0 +1,65 @@
+/* All material surfaces stay neutral, independent of tag tones and document paper. */
+:root {
+  --surface-canvas: #f6f5f1;
+  --surface-panel: #fff;
+  --surface-sidebar: #eeede8;
+  --surface-hover: #e8e7e2;
+  --surface-art: #e8e8e4;
+  --border-default: #dcddd9;
+  --text-primary: #22282f;
+  --text-secondary: #5c6470;
+  --detail-warm: #954b34;
+  --success: #346647;
+  --danger: #a63730;
+  --accent: var(--accent-light, #315c9c);
+  --on-accent: #fff;
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  --control-highlight: #ffffffce;
+  --control-shadow: 0 1px 2px #25221609;
+  --shadow: 0 12px 36px -8px #26231226, 0 2px 8px #26231209;
+  --shadow-lift: 0 4px 14px -4px #27261d20;
+  --glass-border: #ffffffbd;
+  --glass-shadow: var(--shadow-lift);
+  --glass-surface: color-mix(in srgb, var(--panel) 91%, transparent);
+  --glass-strong: color-mix(in srgb, var(--panel) 97%, transparent);
+  --glass-tint: color-mix(in srgb, var(--sidebar) 92%, transparent);
+  --glass-outline: var(--line);
+  --control-edge: color-mix(in srgb, var(--ink) 16%, var(--panel));
+  --selection-bg: color-mix(in srgb, var(--accent) 24%, var(--panel));
+  --graph-dot: color-mix(in srgb, var(--ink) 25%, transparent);
+  --graph-edge: color-mix(in srgb, var(--accent) 48%, var(--muted));
+  --line-soft: color-mix(in srgb, var(--ink) 9%, transparent);
+  --accent-edge: color-mix(in srgb, var(--accent) 46%, var(--panel));
+  --bg: var(--surface-canvas);
+  --workspace-surface: var(--bg);
+  --panel: var(--surface-panel);
+  --sidebar: var(--surface-sidebar);
+  --hover: var(--surface-hover);
+  --thumb: var(--surface-art);
+  --line: var(--border-default);
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  --input: var(--panel);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-canvas: #1b1e22;
+  --surface-panel: #24282e;
+  --surface-sidebar: #17191d;
+  --surface-hover: #30353c;
+  --surface-art: #2d3137;
+  --border-default: #383d44;
+  --text-primary: #eceff2;
+  --text-secondary: #acb5bf;
+  --detail-warm: #eaa686;
+  --success: #91cba9;
+  --danger: #f4b5b0;
+  --accent: var(--accent-dark, #a8c7f1);
+  --on-accent: #17191d;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  --control-highlight: #ffffff09;
+  --control-shadow: 0 1px 2px #0002;
+  --shadow: 0 14px 40px -6px #0007, 0 1px 4px #0002;
+  --shadow-lift: 0 6px 18px -6px #0005;
+  --glass-border: #ffffff14;
+}

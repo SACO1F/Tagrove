@@ -1,0 +1,147 @@
+/* Shared controls. Keep hit areas independent from the marks inside them. */
+:root :is(.app-shell, .modal, .floating-shell) .button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  border-radius: var(--radius-control);
+  font-weight: var(--weight-strong);
+  box-shadow: var(--control-shadow);
+}
+:root
+  :is(.app-shell, .modal, .floating-shell)
+  .button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 90%, var(--ink));
+  filter: none;
+}
+:root
+  :is(.app-shell, .floating-shell, .modal)
+  :is(.button, .icon-button, .glide-select-trigger) {
+  font-variant-numeric: tabular-nums;
+}
+:root
+  .app-shell
+  :is(
+    .sidebar,
+    .detail-actions,
+    .inspector-tabs-bar,
+    .reader-controls,
+    .page-heading,
+    .filter-inspector-heading
+  )
+  .icon-button,
+:root .app-shell .sidebar-index-nav .sidebar-index-gear.icon-button {
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+}
+:root
+  .app-shell
+  :is(
+    .sidebar,
+    .detail-actions,
+    .inspector-tabs-bar,
+    .reader-controls,
+    .page-heading,
+    .filter-inspector-heading
+  )
+  .icon-button:is(
+    :hover,
+    :focus-visible,
+    [aria-expanded="true"],
+    .engaged,
+    .has-query
+  ):not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+:root :is(button, summary, [role="button"], [tabindex="0"]):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+:root
+  .app-shell
+  :is(
+    .add-menu,
+    .modal,
+    .glide-menu,
+    .float-tag-menu,
+    .date-calendar,
+    .workspace-toast
+  ) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-popover);
+}
+:root .app-shell .modal-header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line-soft);
+  padding: var(--space-4) var(--space-5);
+}
+:root .app-shell :is(.modal-header h2, .filter-inspector-heading h2) {
+  font-size: var(--type-heading);
+  font-weight: var(--weight-strong);
+}
+:root .app-shell .statusbar {
+  background: var(--bg);
+  color: var(--muted);
+  border-color: var(--line);
+  padding-inline: var(--space-5);
+  font-size: var(--type-caption);
+}
+:root .app-shell .statusbar > span:last-child {
+  text-align: right;
+}
+:root
+  .app-shell
+  .workspace-floating-actions
+  :is(.floating-batch-actions, .tag-fab) {
+  border: 1px solid var(--line);
+  background: var(--glass-strong);
+  border-radius: var(--radius-preview);
+  box-shadow: var(--shadow-lift);
+}
+:root .app-shell .floating-batch-actions .icon-button:not(:hover) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+:root .app-shell .tag-fab > svg {
+  color: var(--accent);
+}
+:root .app-shell .workspace-floating-actions .tag-fab:hover:not(:disabled) {
+  border-color: var(--accent-edge);
+  background: var(--panel);
+}
+:root .app-shell .empty-state h2 {
+  font-size: var(--type-section);
+  font-weight: var(--weight-strong);
+}
+:root .app-shell .empty-state p {
+  font-size: var(--type-body);
+  line-height: 1.7;
+  max-width: 38em;
+}
+:root .app-shell .empty-art .floating-tag {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+:root :is(.preview-loading, .startup) {
+  color: var(--muted);
+}
+:root .app-shell .tag-pill {
+  border-radius: var(--radius-tag);
+}
+:root .app-shell .app-topbar .local-badge {
+  font-size: var(--type-caption);
+  opacity: 1;
+}
+@media (max-width: 1100px) {
+  :root .app-shell .statusbar {
+    padding-inline: var(--space-3);
+    font-size: 0.85rem;
+  }
+}

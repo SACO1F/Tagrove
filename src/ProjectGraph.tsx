@@ -949,7 +949,8 @@ export function ProjectGraph({
               },
               style: {
                 ...edge.style,
-                stroke: "var(--accent)",
+                stroke: highlighted && (edge.source === highlighted || edge.target === highlighted)
+                  ? "var(--accent)" : "var(--graph-edge)",
                 strokeWidth:
                   highlighted &&
                   (edge.source === highlighted || edge.target === highlighted)
@@ -999,7 +1000,7 @@ export function ProjectGraph({
               current={flowNodes}
               fitRequest={fitRequest}
             />
-            <Background gap={24} size={1} />
+            <Background gap={24} size={1.15} color="var(--graph-dot)" />
             <GraphControls fit={fit} togglePanel={togglePanel} toggleAll={toggleAll} allExpanded={allExpanded} hasGroups={groups.length > 0} />
           </ReactFlow>
         </div>

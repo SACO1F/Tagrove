@@ -1,4 +1,6 @@
-import { Share2 } from "lucide-react";
+import { FacingPages } from "./facing-pages/FacingPages";
+import { projectItem } from "./facing-pages/pairing";
+import { BookOpen, Share2 } from "lucide-react";
 import { VisualSearch } from "./VisualSearch";
 import { useMemoryHistory, ViewHistoryNotice } from "./ViewingHistory";
 import { useCloseChoice } from "./DesktopControls";
@@ -41,6 +43,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useMemo,
   useState,
   type CSSProperties,
 } from "react";
@@ -107,7 +110,7 @@ import {
   ImportDetails,
   QuickTagPanel,
 } from "./components";
-import { Preview, clearPreviews } from "./preview";
+import { Preview, clearPreviews, cachedThumbnail } from "./preview";
 import { isHtml } from "./HtmlReader";
 import { isOfficePreview } from "./OfficeReader";
 import { ExportTagDialog } from "./ExportTagDialog";
@@ -205,6 +208,12 @@ export default function App() {
       } else setQuery(q => ({ ...q, text: search, offset: 0 }));
     } catch (e) { tell(message(e), true); }
   }
+  const [facing, setFacing] = useState(false);
+  const facingButton = useRef<HTMLButtonElement>(null);
+  const closeFacing = () => {
+    setFacing(false);
+    requestAnimationFrame(() => facingButton.current?.focus({ preventScroll: true }));
+  };
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [searchClosing, setSearchClosing] = useState(false);
   const composing = useRef(false);
@@ -212,6 +221,7 @@ export default function App() {
   const searchButton = useRef<HTMLButtonElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
   const openSearch = useCallback(() => {
+    setFacing(false);
     setWorkspacePage("files");
     setSearchClosing(false);
     setSearchExpanded(true);
@@ -235,6 +245,11 @@ export default function App() {
     offset: 0,
     hasMore: false,
   });
+  // Keep the original scroll containers, graph camera and reader mounted underneath.
+  const facingData = useMemo(() => facing ? {
+    items: results.files.map(projectItem),
+    files: new Map(results.files.map(file => [file.id, file])),
+  } : undefined, [facing, results.files]);
   const resultsRef = useRef(results);
   resultsRef.current = results;
   const [selected, setSelected] = useState<string[]>([]);
@@ -285,6 +300,9 @@ export default function App() {
     }
   };
   const [modal, setModal] = useState("");
+  useEffect(() => {
+    if (workspacePage !== "files" || modal === "tags") setFacing(false);
+  }, [workspacePage, modal]);
   const [guideRequest, setGuideRequest] = useState(0);
   const [exportTag, setExportTag] = useState<Tag>();
   const [transferMode, setTransferMode] = useState<"export" | "import">();
@@ -1207,6 +1225,7 @@ export default function App() {
     setQuery((q) => ({ ...defaultQuery(), scope: q.scope }));
   };
   const selectSidebarTag = (id: string) => {
+    setFacing(false);
     setWorkspacePage("files");
     setQuery((q) => ({
       ...q,
@@ -1257,6 +1276,13 @@ export default function App() {
         !((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f")
       )
         return;
+      if (facing) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+          e.preventDefault();
+          openSearch();
+        } else if (e.key === "Escape" && !typing) closeFacing();
+        return;
+      }
       const inFiles = !!target.closest(".file-area");
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
         e.preventDefault();
@@ -1297,6 +1323,7 @@ export default function App() {
     return () => document.removeEventListener("keydown", handler);
   }, [
     workspacePage,
+    facing,
     searchExpanded,
     boot,
     busy,
@@ -1538,6 +1565,24 @@ export default function App() {
             )}
           </InspectorPane>
   );
+  const inlineTagAction = view === "list" && !selected.length;
+  const tagAction = (
+    <button
+      className="tag-fab"
+      aria-label={ui("添加标签悬浮按钮")}
+      data-tooltip={
+        selectedFiles.length
+          ? tf("为 {0} 个文件添加标签", selectedFiles.length)
+          : ui("新建标签")
+      }
+      onClick={() => setModal("quick-tag")}
+      disabled={busy}
+    >
+      <Plus size={21} />
+      <span>{ui("添加标签")}</span>
+      {selectedFiles.length > 0 && <small>{selectedFiles.length}</small>}
+    </button>
+  );
   return (
     <div
       className={`app-shell ${sidebarCollapsed ? "sidebar-is-collapsed" : ""} ${sidebarResizing ? "sidebar-is-resizing" : ""} ${view === "grid" ? "gallery-mode" : ""}`}
@@ -1654,6 +1699,7 @@ export default function App() {
           <img src="/icon.png" alt="" />
           <div>
             <strong>{ui("拾签")}</strong>
+            {boot.settings.language !== "en" && <span className="brand-signature" aria-hidden="true">TAGROVE</span>}
           </div>
         </div>
         <nav className="main-nav">
@@ -1673,6 +1719,7 @@ export default function App() {
                   void flush().catch((e) => tell(message(e), true));
                   setWorkspacePage("files");
                   setSearch("");
+                  setFacing(false);
                   setQuery({ ...defaultQuery(), scope: s.id });
                 }}
               >
@@ -2147,17 +2194,33 @@ export default function App() {
           />
           {projectsOpen && inspectorPane}
         </div>
+        {facingData && workspacePage === "files" && modal !== "tags" && (
+          <FacingPages
+            items={facingData.items}
+            total={results.total}
+            loading={loading}
+            selected={selected}
+            included={query.include}
+            thumbnail={(id) => {
+              const file = facingData.files.get(id);
+              return file && cachedThumbnail(file);
+            }}
+            onPreview={(id) => {
+              const file = facingData.files.get(id);
+              if (file?.status === "available") setQuick(file);
+            }}
+            onBack={closeFacing}
+          />
+        )}
         <div
           className="workspace-split"
+          inert={facing}
           hidden={workspacePage !== "files"}
         >
           <WorkspaceFileColumn>
             <section className="page-heading">
               <div className="page-title-group">
-                <h1>
-                  {ui(currentScope.name)}
-                  <span>{results.total}</span>
-                </h1>
+                <h1>{ui(currentScope.name)}</h1>
                 <div className={`heading-search tokenized-search ${searchExpanded || searchClosing ? "is-open" : "is-collapsed"} ${searchClosing ? "is-closing" : ""}`}>
                   {(searchExpanded || searchClosing) && (
                   <div className="search-box unified-search-box" id="workspace-search"
@@ -2334,168 +2397,176 @@ export default function App() {
                 )}
               </div>
             </section>
-            {boot.settings.visualSearchEnabled !== false && <VisualSearch query={query} onPreview={setQuick} />}
-            <div className="content-meta">
-              <div>
-                <span className="result-count" role="status" aria-live="polite">
-                  <span className="result-count-indicator" aria-hidden="true">
-                    <span className="tiny-dot" />
-                    <LoaderCircle
-                      size={13}
-                      className={`spin ${loading ? "is-loading" : ""}`}
-                    />
-                  </span>
-                  {query.text &&
-                    results.localSearch?.contentEnabled === false && (
+            <div className="library-tools">
+              {boot.settings.visualSearchEnabled !== false && <VisualSearch query={query} onPreview={setQuick} />}
+              <div className="content-meta">
+                <div>
+                  <span className="result-count" role="status" aria-live="polite">
+                    <span className="result-count-indicator" aria-hidden="true">
+                      <span className="tiny-dot" />
+                      <LoaderCircle
+                        size={13}
+                        className={`spin ${loading ? "is-loading" : ""}`}
+                      />
+                    </span>
+                    {query.text &&
+                      results.localSearch?.contentEnabled === false && (
+                        <span className="local-search-status">
+                          {ui("正文索引未开启，仅搜索文件信息")}
+                        </span>
+                      )}
+                    {query.searchScope && query.searchScope !== "all" && (
                       <span className="local-search-status">
-                        {ui("正文索引未开启，仅搜索文件信息")}
+                        {query.searchScope === "name"
+                          ? ui("仅文件名")
+                          : ui("仅正文")}
                       </span>
                     )}
-                  {query.searchScope && query.searchScope !== "all" && (
-                    <span className="local-search-status">
-                      {query.searchScope === "name"
-                        ? ui("仅文件名")
-                        : ui("仅正文")}
-                    </span>
-                  )}
-                  {query.semanticSession && (
-                    <span className="local-search-status">
-                      {ui("已含语义搜索结果")}
-                    </span>
-                  )}
-                  <span>
-                    {tf("{0} 份资料", results.total)}
-                  </span>
-                </span>
-              </div>
-              {view === "grid" && boot.settings.showColumnControls === true && (
-                <div
-                  className="gallery-controls"
-                  role="group"
-                  aria-label={ui("图片列数")}
-                >
-                  <input
-                    type="range"
-                    aria-label={ui("瀑布流列数")}
-                    aria-valuetext={tf("{0} 列", visibleColumns)}
-                    min={2}
-                    max={columnCapacity}
-                    step={1}
-                    value={visibleColumns}
-                    onChange={(event) =>
-                      changeColumns(Number(event.target.value))
-                    }
-                  />
-                  <output aria-live="polite">
-                    {visibleColumns} {ui("列")}
-                  </output>
-                </div>
-              )}
-              <div className="file-tools">
-                <div className="sort-control">
-                  <ArrowDownUp size={13} />
-                  <GlideSelect
-                    ariaLabel={ui("文件排序")}
-                    value={query.sort}
-                    disabled={query.searchMode === "semantic"}
-                    onChange={(value) =>
-                      setQuery((q) => ({ ...q, sort: value }))
-                    }
-                    options={
-                      query.searchMode === "semantic"
-                        ? [{ value: "relevance", label: ui("语义相关度") }]
-                        : [
-                            { value: "relevance", label: ui("相关度") },
-                            { value: "added", label: ui("加入时间") },
-                            { value: "modified", label: ui("修改时间") },
-                            { value: "name", label: ui("名称") },
-                            { value: "size", label: ui("文件大小") },
-                          ]
-                    }
-                  />
-                  <button
-                    className="sort-direction"
-                    aria-label={ui("切换排序方向")}
-                    data-tooltip={ui("切换排序方向")}
-                    disabled={
-                      query.searchMode === "semantic" ||
-                      query.sort === "relevance"
-                    }
-                    onClick={() =>
-                      setQuery((q) => ({
-                        ...q,
-                        direction: q.direction === "asc" ? "desc" : "asc",
-                      }))
-                    }
-                  >
+                    {query.semanticSession && (
+                      <span className="local-search-status">
+                        {ui("已含语义搜索结果")}
+                      </span>
+                    )}
                     <span>
-                      {query.searchMode === "semantic" || query.sort === "relevance"
-                        ? ui("相关度") : query.direction === "asc" ? ui("升序") : ui("降序")}
+                      {tf("{0} 份资料", results.total)}
                     </span>
-                    {query.direction === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
-                  </button>
+                  </span>
                 </div>
-              <div
-                className="view-controls"
-                data-view={view}
-                role="group"
-                aria-label={ui("文件布局")}
-              >
-                <WarmTooltip text={ui("瀑布流视图")}>
-                  <button
-                    className="icon-button"
-                    aria-label={ui("瀑布流视图")}
-                    aria-pressed={view === "grid"}
-                    onClick={() => {
-                      const v = { ...views, [query.scope]: "grid" };
-                      setViews(v);
-                      setSetting("views", v);
-                    }}
+                {view === "grid" && boot.settings.showColumnControls === true && (
+                  <div
+                    className="gallery-controls"
+                    role="group"
+                    aria-label={ui("图片列数")}
                   >
-                    <LayoutGrid size={17} />
-                  </button>
-                </WarmTooltip>
-                <WarmTooltip text={ui("列表视图")}>
-                  <button
-                    className="icon-button"
-                    aria-label={ui("列表视图")}
-                    aria-pressed={view === "list"}
-                    onClick={() => {
-                      const v = { ...views, [query.scope]: "list" };
-                      setViews(v);
-                      setSetting("views", v);
-                    }}
-                  >
-                    <List size={18} />
-                  </button>
-                </WarmTooltip>
-                <button
-                  className="icon-button"
-                  aria-label={ui("图谱视图")}
-                  data-tooltip={ui("图谱视图")}
-                  aria-pressed={view === "graph"}
-                  onClick={() => {
-                    const next = { ...views, [query.scope]: "graph" };
-                    setViews(next);
-                    setSetting("views", next);
-                  }}
-                >
-                  <Share2 size={18} />
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label={ui("看板视图")}
-                  data-tooltip={ui("看板视图")}
-                  aria-pressed={view === "board"}
-                  onClick={() => {
-                    const next = { ...views, [query.scope]: "board" };
-                    setViews(next);
-                    setSetting("views", next);
-                  }}
-                >
-                  <Columns3 size={17} />
-                </button>
-              </div>
+                    <input
+                      type="range"
+                      aria-label={ui("瀑布流列数")}
+                      aria-valuetext={tf("{0} 列", visibleColumns)}
+                      min={2}
+                      max={columnCapacity}
+                      step={1}
+                      value={visibleColumns}
+                      onChange={(event) =>
+                        changeColumns(Number(event.target.value))
+                      }
+                    />
+                    <output aria-live="polite">
+                      {visibleColumns} {ui("列")}
+                    </output>
+                  </div>
+                )}
+                <div className="file-tools">
+                  <div className="sort-control">
+                    <ArrowDownUp size={13} />
+                    <GlideSelect
+                      ariaLabel={ui("文件排序")}
+                      value={query.sort}
+                      disabled={query.searchMode === "semantic"}
+                      onChange={(value) =>
+                        setQuery((q) => ({ ...q, sort: value }))
+                      }
+                      options={
+                        query.searchMode === "semantic"
+                          ? [{ value: "relevance", label: ui("语义相关度") }]
+                          : [
+                              { value: "relevance", label: ui("相关度") },
+                              { value: "added", label: ui("加入时间") },
+                              { value: "modified", label: ui("修改时间") },
+                              { value: "name", label: ui("名称") },
+                              { value: "size", label: ui("文件大小") },
+                            ]
+                      }
+                    />
+                    <button
+                      className="sort-direction"
+                      aria-label={ui("切换排序方向")}
+                      data-tooltip={ui("切换排序方向")}
+                      hidden={query.searchMode === "semantic" || query.sort === "relevance"}
+                      disabled={query.searchMode === "semantic" || query.sort === "relevance"}
+                      onClick={() =>
+                        setQuery((q) => ({
+                          ...q,
+                          direction: q.direction === "asc" ? "desc" : "asc",
+                        }))
+                      }
+                    >
+                      <span>
+                        {query.searchMode === "semantic" || query.sort === "relevance"
+                          ? ui("相关度") : query.direction === "asc" ? ui("升序") : ui("降序")}
+                      </span>
+                      {query.direction === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+                    </button>
+                  </div>
+                  <div className="layout-actions">
+                    <div
+                      className="view-controls"
+                      data-view={view}
+                      role="group"
+                      aria-label={ui("文件布局")}
+                    >
+                      <WarmTooltip text={ui("瀑布流视图")}>
+                        <button
+                          className="icon-button"
+                          aria-label={ui("瀑布流视图")}
+                          aria-pressed={view === "grid"}
+                          onClick={() => {
+                            const v = { ...views, [query.scope]: "grid" };
+                            setViews(v);
+                            setSetting("views", v);
+                          }}
+                        >
+                          <LayoutGrid size={17} />
+                        </button>
+                      </WarmTooltip>
+                      <WarmTooltip text={ui("列表视图")}>
+                        <button
+                          className="icon-button"
+                          aria-label={ui("列表视图")}
+                          aria-pressed={view === "list"}
+                          onClick={() => {
+                            const v = { ...views, [query.scope]: "list" };
+                            setViews(v);
+                            setSetting("views", v);
+                          }}
+                        >
+                          <List size={18} />
+                        </button>
+                      </WarmTooltip>
+                      <button
+                        className="icon-button"
+                        aria-label={ui("图谱视图")}
+                        data-tooltip={ui("图谱视图")}
+                        aria-pressed={view === "graph"}
+                        onClick={() => {
+                          const next = { ...views, [query.scope]: "graph" };
+                          setViews(next);
+                          setSetting("views", next);
+                        }}
+                      >
+                        <Share2 size={18} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label={ui("看板视图")}
+                        data-tooltip={ui("看板视图")}
+                        aria-pressed={view === "board"}
+                        onClick={() => {
+                          const next = { ...views, [query.scope]: "board" };
+                          setViews(next);
+                          setSetting("views", next);
+                        }}
+                      >
+                        <Columns3 size={17} />
+                      </button>
+                    </div>
+                    <button type="button" className="facing-entry" ref={facingButton}
+                      aria-label={ui("对页")} data-tooltip={ui("按共同标签翻阅对页")}
+                      onClick={() => setFacing(true)}>
+                      <BookOpen size={16} /><span>{ui("对页")}</span>
+                    </button>
+                    {inlineTagAction && tagAction}
+                  </div>
+                </div>
               </div>
             </div>
             {query.dateBasis === "viewed" && results.viewHistory && (
@@ -2508,6 +2579,7 @@ export default function App() {
                   boot.settings.previewPreload !== false &&
                   workspacePage === "files" &&
                   !loading &&
+                  !facing &&
                   !modal &&
                   !busy
                 }
@@ -2556,7 +2628,7 @@ export default function App() {
                 }
                 onReset={resetFilters}
               />
-              <div className="workspace-floating-actions">
+              <div className="workspace-floating-actions" hidden={inlineTagAction}>
                 {selected.length > 0 && (
                   <div className="selection-actions floating-batch-actions" role="toolbar" aria-label={ui("批量操作")}>
                     <span className="batch-count">{tf("已选 {0} 项", selected.length)}</span>
@@ -2638,21 +2710,7 @@ export default function App() {
                   </WarmTooltip>
                   </div>
                 )}
-                <button
-                  className="tag-fab"
-                  aria-label={ui("添加标签悬浮按钮")}
-                  data-tooltip={
-                    selectedFiles.length
-                      ? tf("为 {0} 个文件添加标签", selectedFiles.length)
-                      : ui("新建标签")
-                  }
-                  onClick={() => setModal("quick-tag")}
-                  disabled={busy}
-                >
-                  <Plus size={21} />
-                  <span>{ui("添加标签")}</span>
-                  {selectedFiles.length > 0 && <small>{selectedFiles.length}</small>}
-                </button>
+                {!inlineTagAction && tagAction}
               </div>
             </div>
           </WorkspaceFileColumn>
@@ -2660,6 +2718,7 @@ export default function App() {
         </div>
         <footer
           className="statusbar"
+          inert={facing}
           hidden={workspacePage !== "files"}
         >
           <button

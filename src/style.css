@@ -1,43 +1,14 @@
+@import "./design/tokens.css";
+@import "./design/themes.css";
 :root {
-  font-family:
-    Inter, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-ui);
   color: var(--ink);
-  background: #f7f8f5;
+  background: var(--bg);
   font-size: calc(13px * var(--ui-font-scale, 1));
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --bg: #f7f8f5;
-  --panel: #fff;
-  --sidebar: #eff2ed;
-  --line: #e1e7df;
-  --muted: #7b8982;
-  --ink: #263a36;
-  --accent: #2c6654;
-  --accent-soft: #e7f0e8;
-  --hover: #edf1eb;
-  --shadow: 0 16px 50px #233b2b1a;
-  --danger: #ad543e;
-  --thumb: #f0f2ed;
-  --input: #fff;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #182320;
-  --panel: #1e2b27;
-  --sidebar: #14221d;
-  --line: #30443b;
-  --muted: #9eada3;
-  --ink: #e1e9df;
-  --accent: #a5cbb1;
-  --accent-soft: #314d3e;
-  --hover: #2a3e34;
-  --shadow: 0 16px 50px #0005;
-  --danger: #efaa8e;
-  --thumb: #24372d;
-  --input: #22352c;
-  color: var(--ink);
-  background: var(--bg);
+  font-variant-numeric: tabular-nums;
 }
 * {
   box-sizing: border-box;

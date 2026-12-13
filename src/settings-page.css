@@ -7,12 +7,12 @@
   overflow: hidden;
 }
 .settings-page-heading {
-  padding: 28px 32px 22px;
+  padding: var(--space-5) var(--space-6);
   border-bottom: 1px solid var(--line);
 }
 .settings-page-heading h1 {
-  font-size: 26px;
-  margin: 0 0 8px;
+  font-size: var(--type-title);
+  margin: 0;
 }
 .settings-page-heading p,
 .settings-page-section-title p {
@@ -32,7 +32,7 @@
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .settings-page-nav button {
   display: flex;
@@ -42,7 +42,7 @@
   border-radius: 9px;
   padding: 12px;
   font-size: 13px;
-  min-height: 44px;
+  min-height: var(--space-10);
 }
 .settings-page-nav button svg {
   flex-shrink: 0;

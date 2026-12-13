@@ -29,6 +29,13 @@ const ratios = new Map<string, number>();
 export function previewKey(file: LocalFile) {
   return `${file.id}:${file.revision}:${file.identity}:${file.status}`;
 }
+/** No I/O, decoding, LRU changes or fallback to another file revision. */
+export function cachedThumbnail(file: LocalFile) {
+  if (file.status !== "available") return;
+  const value = readyPreviews.peek(previewKey(file) + ":false");
+  if (value?.kind === "image" && value.data)
+    return "data:image/png;base64," + value.data;
+}
 export function previewRatio(file: LocalFile) {
   return ratios.get(previewKey(file)) ?? (file.kind === "pdf" ? 0.707 : 4 / 3);
 }

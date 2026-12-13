@@ -6,6 +6,10 @@ export class PreviewCache<T extends { data?: string; text?: string }> {
     readonly budget: number,
     readonly maxEntries = 300,
   ) {}
+  /** Inspect a loaded value without promoting it in the LRU. */
+  peek(key: string): Readonly<T> | undefined {
+    return this.values.get(key)?.value;
+  }
   get(key: string) {
     const entry = this.values.get(key);
     if (!entry) return undefined;

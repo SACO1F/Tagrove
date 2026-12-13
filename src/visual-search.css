@@ -1,8 +1,8 @@
 .visual-search {
-  margin: 8px 14px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   color: var(--ink);
   font-size: 12px;
   max-height: 46vh;

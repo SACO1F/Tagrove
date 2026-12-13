@@ -1,17 +1,3 @@
-/* Apple-inspired control shapes and selection treatment; existing accent colors stay intact. */
-:root {
-  font-family:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-    "Microsoft YaHei UI", sans-serif;
-  --control-edge: color-mix(in srgb, var(--ink) 10%, transparent);
-  --control-highlight: color-mix(in srgb, var(--panel) 85%, transparent);
-  --control-shadow: 0 1px 2px #17332608, 0 5px 16px #17332608;
-}
-:root[data-theme="dark"] {
-  --control-edge: #ffffff20;
-  --control-highlight: #ffffff0b;
-  --control-shadow: 0 1px 2px #00000025, 0 5px 16px #00000014;
-}
 .app-shell .brand strong,
 .floating-handle strong {
   letter-spacing: 0.05em;
@@ -38,7 +24,7 @@
 .floating-shell .button.primary {
   background: var(--accent);
   border-color: transparent;
-  color: var(--bg);
+  color: var(--on-accent);
   box-shadow: 0 2px 5px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .app-shell .button:active:not(:disabled),

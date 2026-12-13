@@ -11,24 +11,19 @@
   overflow: hidden;
   user-select: none;
   color: var(--ink);
-  background: linear-gradient(135deg, var(--glass-surface), var(--glass-tint));
-  border: 1px solid #ffffffb3;
-  border-radius: 12px;
-  box-shadow: inset 0 1px 0 #ffffffcc;
-  backdrop-filter: blur(24px) saturate(140%);
-}
-:root[data-theme="dark"] .floating-shell {
-  background: linear-gradient(135deg, var(--glass-surface), var(--glass-tint));
-  border-color: #d8efdf29;
-  box-shadow: inset 0 1px 0 #ffffff12;
+  background: var(--glass-strong);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-preview);
+  box-shadow: inset 0 1px 0 var(--glass-border);
+  backdrop-filter: blur(18px);
 }
 .floating-titlebar {
-  height: 63px;
-  min-height: 63px;
+  height: 50px;
+  min-height: 50px;
   display: flex;
   align-items: center;
   padding: 0 12px 0 17px;
-  border-bottom: 1px solid #819b8220;
+  border-bottom: 1px solid var(--line);
   gap: 2px;
   background: #ffffff0d;
 }

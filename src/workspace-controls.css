@@ -10,7 +10,7 @@
     .icon-button:not(.top-leading-actions *, .view-controls *)
   ) {
   border: 1px solid var(--control-edge);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: var(--panel);
   box-shadow: var(--control-shadow);
 }
@@ -31,7 +31,7 @@
 }
 
 :root :is(.app-shell, .floating-shell, .modal) .button.primary {
-  border-radius: 12px;
+  border-radius: var(--radius-control);
 }
 
 :root
@@ -49,7 +49,7 @@
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
 }
 
 :root
@@ -159,7 +159,8 @@
 }
 
 .filter-source > .glide-select-trigger {
-  width: clamp(72px, 24cqw, 108px);
+  width: max-content;
+  max-width: 100%;
   flex: none;
 }
 
@@ -385,7 +386,7 @@
   height: 122px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   overflow: hidden;
   background: var(--input);
   transition: height 200ms ease;
@@ -455,7 +456,7 @@
   padding: 0 8px 0 11px;
   gap: 5px;
   font-size: 12.5px;
-  line-height: 1;
+  line-height: 1.45;
 }
 
 .tag-main-label {
@@ -809,7 +810,7 @@
   }
 
   .filter-dates > .glide-select-trigger {
-    width: 108px;
+    width: max-content;
   }
 }
 
@@ -855,12 +856,11 @@
 
 .file-board-column {
   min-width: 0;
-  padding: 10px;
+  padding: var(--space-2);
   display: grid;
-  gap: 8px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  background: var(--glass-surface);
+  gap: var(--space-2);
+  border-radius: var(--radius-preview);
+  background: var(--sidebar);
 }
 
 .file-board-column > header {
@@ -894,7 +894,7 @@
   min-width: 0;
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--panel);
 }
 
@@ -906,8 +906,9 @@
 .file-board-thumbnail {
   display: grid;
   place-items: center;
-  flex: 0 0 34px;
-  height: 34px;
+  flex: none;
+  width: 100%;
+  height: clamp(85px, 13cqi, 205px);
   border-radius: 6px;
   overflow: hidden;
   background: var(--thumb);
@@ -927,8 +928,8 @@
 }
 
 .file-board-name {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--type-control);
+  font-weight: var(--weight-strong);
 }
 
 .file-board-name svg {
@@ -1008,11 +1009,10 @@
   min-width: 30px;
   padding: 0;
   border: 1px solid var(--control-edge);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   color: var(--muted);
   background: var(--panel);
   box-shadow: var(--control-shadow);
-  opacity: 1;
 }
 
 :root
@@ -1052,8 +1052,8 @@
 
 :root .app-shell .workspace-file-column .content-meta .file-tools {
   justify-content: flex-end;
-  flex-wrap: nowrap;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   min-width: 0;
   margin-inline-start: auto;
 }
@@ -1064,7 +1064,7 @@
 }
 
 :root .app-shell .file-tools .sort-control {
-  flex: 0 1 auto;
+  flex: none;
   min-width: 0;
   flex-wrap: nowrap;
 }

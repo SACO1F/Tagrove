@@ -1,0 +1,71 @@
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell
+    :is(
+      .sidebar-tag-edit,
+      .facing-entry,
+      .file-list,
+      .palette-chip,
+      .view-controls button,
+      .settings-page-nav button,
+      .project-index-item
+    ) {
+    transition:
+      color var(--time-hover) var(--ease-standard),
+      background-color var(--time-hover) var(--ease-standard),
+      border-color var(--time-hover) var(--ease-standard),
+      opacity var(--time-hover) var(--ease-standard);
+  }
+  .app-shell .workspace-split > .inspector-reveal > .inspector {
+    transition: transform var(--time-panel) var(--ease-enter);
+  }
+  .app-shell
+    :is(
+      .tag-management-page,
+      .ai-review-page,
+      .settings-page-group:not([hidden]),
+      .filter-conditions,
+      .fp-empty
+    ) {
+    animation: surface-reveal var(--time-enter) var(--ease-enter);
+  }
+  .app-shell .facing-entry:active {
+    transform: scale(0.975);
+    transition: transform var(--time-press) var(--ease-exit);
+  }
+  .floating-shell .palette-chip:not(.sort-placeholder, .drag-active) {
+    transition:
+      border-color var(--time-hover),
+      box-shadow var(--time-hover);
+  }
+}
+@keyframes surface-reveal {
+  from {
+    opacity: 0.45;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root
+    :is(.app-shell, .floating-shell, .modal)
+    :is(
+      button,
+      input,
+      textarea,
+      select,
+      .file-card,
+      .sidebar-tag-edit,
+      .palette-chip,
+      .brand,
+      .sidebar,
+      .inspector-reveal
+    ) {
+    transition: none;
+  }
+  :root
+    :is(.app-shell, .floating-shell, .modal)
+    button:is(.button, .icon-button, .float-icon, .glass-add):active:not(
+      :disabled
+    ) {
+    transform: none;
+  }
+}

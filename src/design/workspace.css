@@ -1,0 +1,527 @@
+/* The library, navigation and the inspector are continuous desktop panes. */
+.app-shell:not(.sidebar-is-collapsed) > .sidebar {
+  padding: var(--space-4) var(--space-3) var(--space-3);
+}
+.app-shell.sidebar-is-collapsed > .sidebar {
+  padding-top: var(--space-4);
+}
+.app-shell .sidebar .brand strong {
+  font-size: var(--type-section);
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+}
+.brand-signature {
+  display: block;
+  margin-top: var(--space-1);
+  font: 600 9px/1 var(--font-ui);
+  letter-spacing: 0.19em;
+  color: var(--muted);
+}
+.app-shell .sidebar .main-nav button:not(.icon-button),
+.app-shell .sidebar .sidebar-bottom > button {
+  border-color: transparent;
+  border-radius: var(--radius-control);
+  box-shadow: none;
+  color: var(--muted);
+}
+.app-shell
+  .sidebar
+  :is(.main-nav, .sidebar-bottom)
+  button.active:not(.icon-button) {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: var(--control-shadow);
+  font-weight: var(--weight-strong);
+}
+.app-shell .sidebar .main-nav button.active:not(.icon-button)::before {
+  content: "";
+  position: absolute;
+  inset: 25% auto 25% 0;
+  width: 3px;
+  border-radius: var(--radius-tag);
+  background: var(--accent);
+}
+.app-shell .sidebar .main-nav button > small {
+  font-size: var(--type-caption);
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.app-shell .sidebar .main-nav button:not(.icon-button):hover {
+  color: var(--ink);
+}
+.app-shell .sidebar-index .sidebar-index-nav {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+.app-shell .sidebar .sidebar-bottom {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+.app-shell .sidebar .sidebar-tag-filter {
+  font-size: var(--type-control);
+}
+.app-shell .sidebar .sidebar-tag-filter small {
+  opacity: 1;
+  font-size: var(--type-caption);
+}
+.app-shell .sidebar .sidebar-tag-row:has(.sidebar-tag-filter.active) {
+  background: var(--accent-soft);
+}
+@media (hover: hover) {
+  :root
+    .app-shell
+    .sidebar
+    .sidebar-tag-row:not(:hover, :focus-within)
+    .sidebar-tag-edit {
+    opacity: 0;
+  }
+}
+.app-shell .workspace-file-column {
+  --gutter: var(--space-5);
+}
+.app-shell .workspace-file-column:not([data-size="wide"]) {
+  --gutter: var(--space-3);
+}
+.app-shell .workspace-file-column > .page-heading {
+  padding: var(--space-4) var(--gutter) var(--space-2);
+  align-items: center;
+  gap: var(--space-2);
+}
+.app-shell .workspace-file-column .page-heading h1 {
+  font-size: var(--type-title);
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.018em;
+  line-height: 1.4;
+  margin: 0;
+}
+.app-shell .page-title-group {
+  gap: var(--space-4);
+}
+.app-shell .page-heading .heading-search.tokenized-search {
+  gap: var(--space-1);
+  align-items: center;
+}
+.app-shell .page-heading .add-button {
+  min-height: 36px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--type-control);
+}
+.app-shell .library-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-1) var(--gutter) var(--space-3);
+  flex: none;
+}
+.app-shell .library-tools .visual-search:not([open]) {
+  order: 0;
+  color: var(--muted);
+  margin: 0;
+  padding: var(--space-2) 0;
+  font-size: var(--type-caption);
+}
+.library-tools .visual-search:not([open]) > summary {
+  font-weight: var(--weight-medium);
+}
+.library-tools .visual-search > summary:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+.library-tools .visual-search[open] {
+  flex: 1 1 100%;
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: var(--panel);
+  border-color: var(--line);
+}
+.app-shell .workspace-file-column .library-tools .content-meta {
+  padding: 0;
+  min-height: var(--tap);
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--type-caption);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.library-tools .result-count {
+  font-size: var(--type-caption);
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.app-shell .library-tools .sort-direction[hidden] {
+  display: none;
+}
+.app-shell
+  .library-tools
+  .sort-control
+  > .glide-select-trigger:not(:hover, [aria-expanded="true"]) {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+  color: var(--ink);
+}
+.app-shell .library-tools .file-tools .view-controls {
+  border: 1px solid var(--line);
+  background: var(--sidebar);
+  box-shadow: none;
+  border-radius: var(--radius-control);
+}
+.app-shell .file-tools .view-controls::before {
+  box-shadow: var(--control-shadow);
+  border-radius: 6px;
+}
+.app-shell .file-tools .facing-entry {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+  height: 34px;
+  background: transparent;
+  color: var(--ink);
+  padding: 0 var(--space-2);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+}
+.facing-entry svg {
+  color: var(--detail-warm);
+}
+.app-shell .file-tools .facing-entry:hover {
+  background: var(--panel);
+  border-color: var(--accent-edge);
+}
+.app-shell .workspace-file-column .file-area:not(.is-graph-view) {
+  padding: var(--space-4) var(--gutter) var(--space-6);
+}
+.app-shell .file-area .file-card.file-list {
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+}
+.app-shell .file-area .file-card.file-list:hover:not(:disabled) {
+  background: var(--panel);
+  border-radius: var(--radius-control);
+}
+.app-shell .file-area .file-card.file-list.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent-edge);
+  border-radius: var(--radius-control);
+}
+.app-shell .file-area .file-list-heading {
+  font-size: var(--type-caption);
+  color: var(--muted);
+}
+.app-shell .file-list .file-name {
+  font-size: var(--type-body);
+  font-weight: var(--weight-medium);
+}
+.app-shell .file-list .file-subline {
+  color: var(--muted);
+}
+.app-shell .file-area .masonry-card {
+  border-radius: var(--radius-preview);
+  box-shadow: var(--control-shadow);
+}
+.app-shell .masonry-card:not(.is-selected):hover {
+  box-shadow: var(--shadow-lift);
+}
+.app-shell .masonry-card.is-selected {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.app-shell .masonry-card .gallery-document-name {
+  background: var(--panel);
+  border-color: var(--line-soft);
+}
+.app-shell .masonry-card .gallery-document-title {
+  font-size: var(--type-control);
+}
+.file-board-column {
+  --lane-color: var(--detail-warm);
+}
+.file-board-column:nth-child(2) {
+  --lane-color: var(--success);
+}
+.file-board-column:nth-child(3) {
+  --lane-color: var(--danger);
+}
+.file-board-column h2::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lane-color);
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}
+.app-shell .file-board-card .file-board-copy {
+  width: 100%;
+  padding: var(--space-1);
+}
+.app-shell .file-board-card:not(:has(img)) .file-board-thumbnail {
+  height: 72px;
+}
+@container shiqian-files (max-width: 760px) {
+  .app-shell .library-tools {
+    gap: var(--space-1) var(--space-2);
+  }
+  .app-shell .file-tools .facing-entry span {
+    display: none;
+  }
+  .app-shell .workspace-file-column .page-heading h1 {
+    font-size: var(--type-section);
+  }
+}
+@container shiqian-files (max-width: 560px) {
+  .app-shell .library-tools .content-meta .file-tools {
+    gap: var(--space-1);
+  }
+  .app-shell .workspace-file-column > .page-heading {
+    padding-top: var(--space-2);
+  }
+  .app-shell .workspace-file-column .library-tools {
+    padding-block: 0 var(--space-2);
+  }
+  .app-shell .workspace-file-column .library-tools .content-meta {
+    gap: var(--space-1);
+  }
+}
+@media (max-height: 740px) {
+  .app-shell .sidebar .brand {
+    padding-bottom: var(--space-2);
+  }
+  .app-shell .sidebar .main-nav button:not(.icon-button) {
+    height: 33px;
+  }
+  .app-shell .sidebar .sidebar-index-nav {
+    margin-top: var(--space-2);
+  }
+}
+
+.workspace > .workspace-split[inert],
+.workspace > .statusbar[inert] {
+  visibility: hidden;
+}
+.workspace > .workspace-split[inert] * {
+  visibility: hidden;
+}
+.app-shell .visual-search:not([open]) > :not(summary) {
+  display: none;
+}
+.app-shell .file-board-thumbnail > .preview-placeholder {
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+}
+.app-shell .file-board-thumbnail > img {
+  min-height: 0;
+  min-width: 0;
+  max-height: 100%;
+}
+.app-shell .sidebar-index > .sidebar-index-nav .sidebar-index-gear {
+  top: 12px;
+}
+.app-shell .sidebar-index .sidebar-index-nav > button:first-child {
+  height: 37px;
+}
+.app-shell .sidebar .sidebar-tags {
+  padding-right: 0;
+}
+.app-shell .masonry-art .gallery-caption {
+  background: linear-gradient(transparent, #11151bdd);
+  padding-top: min(12%, var(--space-10));
+}
+.app-shell .file-area .file-list .list-date,
+.app-shell .file-area .file-list .list-size {
+  font-size: var(--type-caption);
+  color: var(--muted);
+}
+.app-shell .file-area .file-list .file-subline {
+  font-size: 0.85rem;
+}
+.app-shell .file-area .file-list .list-tags .tag-pill {
+  font-size: 0.85rem;
+}
+.app-shell .file-area .files-layout-motion[data-layout="list"] {
+  min-width: calc(365px + var(--list-size, 65px) + var(--list-date, 90px));
+}
+@container shiqian-files (max-width:420px) {
+  .app-shell .library-tools .file-tools .sort-control {
+    margin-right: auto;
+  }
+  .app-shell .file-tools .sort-direction > span {
+    display: none;
+  }
+  .app-shell .file-tools .sort-direction > svg {
+    display: inline-block;
+  }
+  .app-shell .library-tools .visual-search:not([open]) {
+    padding-block: var(--space-1);
+  }
+  .app-shell .workspace-file-column .library-tools .content-meta {
+    flex: 1 1 100%;
+  }
+}
+@container filter-details (max-width:380px) {
+  .filter-panel .filter-source {
+    flex-wrap: wrap;
+  }
+  .filter-panel .filter-source > input {
+    flex-basis: 100%;
+  }
+}
+
+/* The list's size column and the action group must never occupy the same pixels. */
+.app-shell .content-body:has([data-layout="list"]) {
+  flex-direction: column;
+}
+.app-shell
+  .content-body:has([data-layout="list"])
+  > .workspace-floating-actions:not([hidden]) {
+  position: relative;
+  inset: auto;
+  order: -1;
+  flex: none;
+  padding: var(--space-1) var(--gutter);
+  border-bottom: 1px solid var(--line-soft);
+  --floating-action-height: 38px;
+}
+:root .app-shell .content-body:has([data-layout="list"]) .tag-fab {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+:root .app-shell .content-body:has([data-layout="list"]) .tag-fab:hover {
+  background: var(--accent-soft);
+}
+
+.masonry-art:has(.archive-leaf) {
+  container-type: inline-size;
+}
+.archive-leaf {
+  position: absolute;
+  inset: 0;
+  text-align: left;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: 8%;
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: var(--radius-preview) var(--radius-preview) 0 0;
+}
+.archive-leaf > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: var(--type-caption) var(--font-code);
+  color: var(--detail-warm);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-2);
+}
+.archive-leaf time {
+  color: var(--muted);
+}
+.archive-leaf strong {
+  color: var(--ink);
+  font: var(--weight-strong) clamp(16px, 6cqi, 28px)/1.35 var(--font-editorial);
+  overflow-wrap: anywhere;
+}
+.archive-leaf small {
+  font-size: var(--type-caption);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.archive-leaf strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@container (max-width:215px) {
+  .archive-leaf small,
+  .archive-leaf time {
+    display: none;
+  }
+  .archive-leaf {
+    gap: var(--space-1);
+  }
+}
+
+.app-shell .layout-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.app-shell .workspace-floating-actions[hidden] {
+  display: none;
+}
+:root .app-shell .library-tools .tag-fab {
+  display: inline-flex;
+  position: static;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  margin: 0;
+  transform: none;
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  line-height: 1.4;
+  height: 34px;
+  padding: 0 var(--space-2);
+  font-weight: var(--weight-medium);
+  font-size: var(--type-control);
+  color: var(--ink);
+  white-space: nowrap;
+}
+:root .app-shell .library-tools .tag-fab svg {
+  width: 16px;
+  height: 16px;
+}
+:root .app-shell .library-tools .tag-fab:hover {
+  border-color: var(--accent-edge);
+  background: var(--panel);
+}
+@container shiqian-files (max-width:760px) {
+  .app-shell .library-tools .tag-fab span {
+    display: none;
+  }
+}
+@container shiqian-files (max-width:350px) {
+  .app-shell .layout-actions {
+    gap: var(--space-1);
+  }
+  .app-shell .library-tools .file-tools {
+    justify-content: space-between;
+  }
+}
+:root[lang="en"] .app-shell:not(.sidebar-is-collapsed) .sidebar {
+  container-type: inline-size;
+}
+@container (max-width:220px) {
+  :root[lang="en"] .app-shell .sidebar .main-nav button > span {
+    font-size: min(1rem, 13px);
+  }
+  :root[lang="en"] .app-shell .sidebar .main-nav button > small {
+    font-size: 11px;
+    right: 8px;
+  }
+}
+@container (max-width:175px) {
+  :root[lang="en"] .app-shell .sidebar .main-nav button > span {
+    font-size: 12px;
+    left: 33px;
+  }
+  :root[lang="en"] .app-shell .sidebar .main-nav button:not(.icon-button) {
+    padding-left: 7px;
+  }
+}

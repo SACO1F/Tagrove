@@ -1,0 +1,173 @@
+// Generates a portable reference from the approved build. No Tauri process is started.
+import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join, relative, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import postcss from "postcss";
+import { accentColors, DEFAULT_ACCENT_COLOR } from "../accents.ts";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const design = dirname(here);
+const project = resolve(design, "../..");
+const read = (file) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const archive = JSON.parse(read(join(design, "archive.json")));
+const release = join(project, archive.directory);
+const out = release + "-design";
+const checking = process.argv.includes("--check");
+const supplied = process.argv.indexOf("--dist");
+const dist =
+  supplied > -1 ? resolve(process.argv[supplied + 1]) : join(project, "dist");
+
+function verifyRelease() {
+  const manifest = readFileSync(join(release, "SHA256SUMS.txt"));
+  assert.equal(
+    sha(manifest),
+    archive.checksumsSha256,
+    "Archive checksum list changed",
+  );
+  const files = new Map();
+  for (const line of manifest.toString().trimEnd().split(/\r?\n/)) {
+    const [sum, name] = line.split("  ");
+    assert.equal(sha(readFileSync(join(release, name))), sum, name);
+    files.set(name, sum);
+  }
+  assert.equal(
+    files.get(archive.executable),
+    archive.sha256,
+    "Wrong desktop build",
+  );
+  assert.deepEqual(
+    [...files.keys()].filter((n) => n.startsWith("screenshots/")).sort(),
+    Object.keys(archive.screens)
+      .map((id) => "screenshots/" + id + ".png")
+      .sort(),
+  );
+  console.log(
+    "Archive verified:",
+    files.size,
+    "files including",
+    archive.executable,
+  );
+}
+
+// Sort portable relative names and include both names and hashes in the fingerprint.
+function verifyFrontend() {
+  const assets = readdirSync(dist, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) =>
+      relative(dist, join(f.parentPath, f.name)).replaceAll("\\", "/"),
+    )
+    .sort();
+  const fingerprint = sha(
+    assets
+      .map((n) => n + "\0" + sha(readFileSync(join(dist, n))) + "\n")
+      .join(""),
+  );
+  assert.equal(
+    fingerprint,
+    archive.frontendSha256,
+    "Frontend differs from the final Archive build",
+  );
+  console.log("Frontend verified:", assets.length, "files");
+}
+
+verifyRelease();
+verifyFrontend();
+const styles = Object.fromEntries(
+  [
+    "tokens",
+    "themes",
+    "tag-colors",
+    "controls",
+    "workspace",
+    "surfaces",
+    "motion",
+  ].map((file) => [file, read(join(design, file + ".css"))]),
+);
+// A previous dist can still match even if a source palette has since been edited.
+assert.equal(
+  sha(JSON.stringify([styles, DEFAULT_ACCENT_COLOR, accentColors])),
+  archive.designSha256,
+  "The design sources no longer match this Archive reference",
+);
+function declarations(sheet) {
+  const groups = {};
+  postcss.parse(styles[sheet]).walkRules((rule) => {
+    rule.walkDecls(/^--/, (decl) => {
+      const vars = (groups[rule.selector] ??= {});
+      assert(!(decl.prop in vars), "Duplicate variable " + decl.prop);
+      vars[decl.prop] = decl.value;
+    });
+  });
+  return groups;
+}
+const { screens, ...version } = archive;
+const tokens = {
+  version,
+  base: declarations("tokens")[":root"],
+  themes: declarations("themes"),
+  defaultAccent: DEFAULT_ACCENT_COLOR,
+  accents: accentColors,
+  tags: declarations("tag-colors"),
+};
+assert(tokens.base["--type-control"] && tokens.base["--font-ui"]);
+const light = tokens.themes[":root"],
+  dark = tokens.themes[':root[data-theme="dark"]'];
+for (const [name, colors] of Object.entries(accentColors)) {
+  assert(
+    /^#[a-f0-9]{6}$/i.test(colors.light) && /^#[a-f0-9]{6}$/i.test(colors.dark),
+    name,
+  );
+}
+assert.equal(Object.keys(accentColors).length, 12);
+for (const [theme, mode] of [
+  [light, "light"],
+  [dark, "dark"],
+]) {
+  assert(
+    theme["--accent"].includes(accentColors[DEFAULT_ACCENT_COLOR][mode]),
+    "Default accent mismatch",
+  );
+}
+const png = (file) =>
+  "data:image/png;base64," + readFileSync(file).toString("base64");
+const shots = Object.entries(screens).map(([id, [title, caption]]) => ({
+  id,
+  title,
+  caption,
+  src: png(join(release, "screenshots", id + ".png")),
+}));
+const include = {
+  icon: png(join(project, "src-tauri/icons/64x64.png")),
+  css: [
+    styles.tokens,
+    styles.themes,
+    styles["tag-colors"],
+    styles.controls,
+    read(join(here, "catalog.css")),
+  ].join("\n"),
+  data: JSON.stringify({ tokens, shots }).replaceAll("<", "\\u003c"),
+  js: read(join(here, "catalog.js")),
+};
+const html = read(join(here, "template.html")).replace(
+  /<!-- inject:(\w+) -->/g,
+  (_, id) => include[id],
+);
+assert(!html.includes("<!-- inject:") && html.includes(shots[0].src));
+const artifacts = {
+  "index.html": html,
+  "tokens.json": JSON.stringify(tokens, null, 2) + "\n",
+};
+artifacts["SHA256SUMS.txt"] = Object.entries(artifacts)
+  .map(([name, content]) => sha(content) + "  " + name + "\n")
+  .join("");
+if (!checking) mkdirSync(out, { recursive: true });
+for (const [name, content] of Object.entries(artifacts)) {
+  const target = join(out, name);
+  if (checking)
+    assert(sha(readFileSync(target)) === sha(content), name + " is stale");
+  else writeFileSync(target, content);
+}
+console.log(checking ? "Verified" : "Generated", out);
