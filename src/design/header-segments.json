@@ -1,0 +1,9 @@
+{
+  "designSha256": "374985e45bc5eefe0ac205ff10947ae3708c5731faaaef23f41560ea2cd85bed",
+  "status": "标题与分段切换 · 待验收",
+  "directory": "releases/v0.6.13-header-segments-20261213",
+  "executable": "Shiqian-v0.6.13-HeaderSegments-Windows-x64.exe",
+  "sha256": "acc483eb77e474bf42dde2251d46cbae2c13562983d2005a1075f696f8b07ca8",
+  "checksumsSha256": "aa193464658781040c03422462f04e0ce758f343177a91efdcbedd0f04b0d272",
+  "frontendSha256": "40b66002ecb76110eca9383212ac4aa07668d7923941caea8ab31c6a93e6cb27"
+}

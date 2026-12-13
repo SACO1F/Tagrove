@@ -53,7 +53,7 @@
   min-height: 28px;
   white-space: nowrap;
 }
-.calendar-switch [aria-pressed="true"],
+
 .calendar-unknown[aria-pressed="true"] {
   background: var(--panel);
   color: var(--ink);
@@ -501,3 +501,17 @@
     min-height: 310px;
   }
 }
+
+.material-calendar .calendar-switch.reader-segment {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  display:grid;
+  height:32px;
+  gap:0;
+}
+.material-calendar .calendar-switch.reader-segment > button {
+  z-index:1; background:transparent; box-shadow:none; height:26px;
+}
+.material-calendar .calendar-switch.reader-segment > button[aria-pressed=true] {
+  color:var(--ink); font-weight:var(--weight-medium);
+}
+.material-calendar .calendar-switch.reader-segment .reader-segment-thumb { background:var(--panel); }

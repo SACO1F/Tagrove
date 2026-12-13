@@ -1,7 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, type HTMLAttributes } from "react";
+import { useLayoutEffect, useRef, type HTMLAttributes } from "react";
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+} from "motion/react";
 import "./reader-controls.css";
 
-/** A local, theme-aware segmented control; animation never resizes its labels. */
+/** One interruptible thumb shared by all slots. */
 export function RubberSegment({
   index,
   children,
@@ -9,59 +15,75 @@ export function RubberSegment({
   ...props
 }: HTMLAttributes<HTMLDivElement> & { index: number }) {
   const host = useRef<HTMLDivElement>(null);
-  const thumb = useRef<HTMLSpanElement>(null);
   const initialized = useRef(false);
-  const animation = useRef<Animation | undefined>(undefined);
-  useEffect(() => () => animation.current?.cancel(), []);
+  const x = useMotionValue(0);
+  const width = useMotionValue(0);
+  const reduce = useReducedMotion();
   useLayoutEffect(() => {
-    const el = host.current,
-      indicator = thumb.current;
-    if (!el || !indicator) return;
-    const position = (animate: boolean) => {
+    const el = host.current;
+    if (!el) return;
+    let running: { stop: () => void }[] = [];
+    const position = (smooth: boolean) => {
       const button =
         el.querySelectorAll<HTMLButtonElement>(":scope > button")[index];
       if (!button) return;
-      const parent = el.getBoundingClientRect(),
-        old = indicator.getBoundingClientRect();
+      running.forEach((a) => a.stop());
       const left = button.offsetLeft,
-        width = button.offsetWidth;
-      const from = old.left - parent.left;
-      animation.current?.cancel();
-      indicator.style.left = "0px";
-      indicator.style.transform = `translateX(${left}px)`;
-      indicator.style.width = `${width}px`;
-      if (
-        animate &&
-        initialized.current &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
-        animation.current = indicator.animate(
-          [
+        nextWidth = button.offsetWidth;
+      if (!initialized.current || !smooth || reduce) {
+        x.set(left);
+        width.set(nextWidth);
+      } else {
+        const oldLeft = x.get(),
+          oldWidth = width.get();
+        const rightward = left >= oldLeft;
+        const reach = Math.abs(left - oldLeft) * 0.32;
+        // Dilate toward the destination, then relax. Each new input starts here.
+        running = [
+          animate(x, [oldLeft, rightward ? oldLeft : left, left], {
+            duration: 0.28,
+            times: [0, 0.4, 1],
+            ease: [0.23, 1, 0.32, 1],
+          }),
+          animate(
+            width,
+            [oldWidth, Math.max(oldWidth, nextWidth) + reach, nextWidth],
             {
-              transform: `translateX(${from}px)`,
+              duration: 0.28,
+              times: [0, 0.4, 1],
+              ease: [0.23, 1, 0.32, 1],
             },
-            { transform: `translateX(${left}px)` },
-          ],
-          { duration: 220, easing: "cubic-bezier(.42,0,.58,1)" },
-        );
+          ),
+        ];
       }
       initialized.current = true;
     };
     position(true);
-    let measuredWidth = el.clientWidth;
+    let geometry = [...el.querySelectorAll<HTMLButtonElement>(":scope > button")]
+      .map(b => b.offsetLeft + ":" + b.offsetWidth).join("|");
     const observer = new ResizeObserver(() => {
-      if (el.clientWidth === measuredWidth) return;
-      measuredWidth = el.clientWidth;
+      const next = [...el.querySelectorAll<HTMLButtonElement>(":scope > button")]
+        .map(b => b.offsetLeft + ":" + b.offsetWidth).join("|");
+      if (next === geometry) return;
+      geometry = next;
       position(false);
     });
     observer.observe(el);
+    el.querySelectorAll(":scope > button").forEach((button) =>
+      observer.observe(button),
+    );
     return () => {
       observer.disconnect();
+      running.forEach((a) => a.stop());
     };
-  }, [index]);
+  }, [index, reduce, x, width]);
   return (
     <div {...props} ref={host} className={`reader-segment ${className}`}>
-      <span ref={thumb} className="reader-segment-thumb" aria-hidden="true" />
+      <motion.span
+        className="reader-segment-thumb"
+        style={{ x, width }}
+        aria-hidden="true"
+      />
       {children}
     </div>
   );

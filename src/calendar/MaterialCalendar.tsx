@@ -17,6 +17,7 @@ import {
   type CalendarCursor,
 } from "./dates";
 import "./calendar.css";
+import { RubberSegment } from "../ReaderControls";
 
 type Props = {
   files: LocalFile[];
@@ -172,7 +173,7 @@ export function MaterialCalendar({
   return (
     <section className="material-calendar" aria-label={ui("资料日历")}>
       <div className="calendar-controls">
-        <div className="calendar-switch">
+        <RubberSegment className="calendar-switch" index={basis === "added" ? 0 : 1} role="group" aria-label={ui("日期依据")}>
           {(["added", "modified"] as const).map((field) => (
             <button
               key={field}
@@ -184,7 +185,7 @@ export function MaterialCalendar({
               {field === "added" ? ui("加入时间") : ui("修改时间")}
             </button>
           ))}
-        </div>
+        </RubberSegment>
         {days.has(0) && (
           <button
             className="calendar-unknown"

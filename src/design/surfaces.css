@@ -13,7 +13,7 @@
   font-weight: var(--weight-medium);
   border-radius: var(--radius-tag);
 }
-.app-shell .inspector .detail-tabs button:is(.active, [aria-selected="true"]) {
+.app-shell .inspector .detail-tabs:not(.reader-segment) button:is(.active, [aria-selected="true"]) {
   background: var(--panel);
   color: var(--accent);
   box-shadow: var(--control-shadow);

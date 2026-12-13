@@ -6,7 +6,15 @@
 
 以上相对链接指向本地交付物。仓库忽略 `releases/`，设计源文件和定稿标识保存在本目录中。
 
-## 工作区与新建项目 · 本次验收
+## 标题与分段切换 · 本次验收
+
+基于工作区版 0226b74。标题保持 26 px 对应的字号变量，资料计数保留原字号，详情栏缩放不再改变标题区上下留白。极窄窗口允许工具行换行。
+
+详情和日历日期依据共用 [RubberSegment](../ReaderControls.tsx)，由单个 Motion 滑块绘制背景。连续点击中断旧动效，从当前位置接续拉伸和回弹，时长 280 ms。按钮只显示文字状态，系统减少动态效果设置生效。按附件示例采用点击弹性形变，未启用拖拽切换。
+
+运行 `node src/design/catalog/build.mjs --header-segments --check` 校验本次[构建标识](header-segments.json)。
+
+## 工作区与新建项目 · 历史验收
 
 基于日历版 `3eebba7`。见[本次标识](workspace.json)、[离线图册](../../releases/v0.6.13-workspace-20261213-design/index.html)与[验收说明](../../releases/v0.6.13-workspace-20261213/验收说明.md)。历史版本的复核命令需要使用相应提交的设计源码和构建产物。
 
