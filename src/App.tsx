@@ -2226,6 +2226,36 @@ export default function App() {
             <section className="page-heading">
               <div className="page-title-group">
                 <h1>{ui(currentScope.name)}</h1>
+                  <span className="result-count" role="status" aria-live="polite">
+                    <span className="result-count-indicator" aria-hidden="true">
+                      <span className="tiny-dot" />
+                      <LoaderCircle
+                        size={13}
+                        className={`spin ${loading ? "is-loading" : ""}`}
+                      />
+                    </span>
+                    {query.text &&
+                      results.localSearch?.contentEnabled === false && (
+                        <span className="local-search-status">
+                          {ui("正文索引未开启，仅搜索文件信息")}
+                        </span>
+                      )}
+                    {query.searchScope && query.searchScope !== "all" && (
+                      <span className="local-search-status">
+                        {query.searchScope === "name"
+                          ? ui("仅文件名")
+                          : ui("仅正文")}
+                      </span>
+                    )}
+                    {query.semanticSession && (
+                      <span className="local-search-status">
+                        {ui("已含语义搜索结果")}
+                      </span>
+                    )}
+                    <span>
+                      {tf("{0} 份资料", results.total)}
+                    </span>
+                  </span>
                 <div className={`heading-search tokenized-search ${searchExpanded || searchClosing ? "is-open" : "is-collapsed"} ${searchClosing ? "is-closing" : ""}`}>
                   {(searchExpanded || searchClosing) && (
                   <div className="search-box unified-search-box" id="workspace-search"
@@ -2345,21 +2375,7 @@ export default function App() {
                   >
                     {searchExpanded ? <X size={16} /> : <Search size={17} />}
                   </button>
-                  <button
-                    ref={filterButton}
-                    type="button"
-                    className={`icon-button filter-button ${hasFilterConditions(query) ? "engaged" : ""}`}
-                    aria-label={ui("筛选")}
-                    data-tooltip={ui("筛选")}
-                    aria-expanded={filters}
-                    aria-controls={filters ? "workspace-filters" : undefined}
-                    onClick={filters ? closeFilters : () => {
-                      setNaturalPreview(false);
-                      setFilterVisibility("open");
-                    }}
-                  >
-                    <SlidersHorizontal size={16} />
-                  </button>
+
                 </div>
               </div>
               <div className="add-wrapper">
@@ -2405,38 +2421,21 @@ export default function App() {
             <div className="library-tools">
               {boot.settings.visualSearchEnabled !== false && <VisualSearch query={query} onPreview={setQuick} />}
               <div className="content-meta">
-                <div>
-                  <span className="result-count" role="status" aria-live="polite">
-                    <span className="result-count-indicator" aria-hidden="true">
-                      <span className="tiny-dot" />
-                      <LoaderCircle
-                        size={13}
-                        className={`spin ${loading ? "is-loading" : ""}`}
-                      />
-                    </span>
-                    {query.text &&
-                      results.localSearch?.contentEnabled === false && (
-                        <span className="local-search-status">
-                          {ui("正文索引未开启，仅搜索文件信息")}
-                        </span>
-                      )}
-                    {query.searchScope && query.searchScope !== "all" && (
-                      <span className="local-search-status">
-                        {query.searchScope === "name"
-                          ? ui("仅文件名")
-                          : ui("仅正文")}
-                      </span>
-                    )}
-                    {query.semanticSession && (
-                      <span className="local-search-status">
-                        {ui("已含语义搜索结果")}
-                      </span>
-                    )}
-                    <span>
-                      {tf("{0} 份资料", results.total)}
-                    </span>
-                  </span>
-                </div>
+                  <button
+                    ref={filterButton}
+                    type="button"
+                    className={`icon-button filter-button ${hasFilterConditions(query) ? "engaged" : ""}`}
+                    aria-label={ui("筛选")}
+                    data-tooltip={ui("筛选")}
+                    aria-expanded={filters}
+                    aria-controls={filters ? "workspace-filters" : undefined}
+                    onClick={filters ? closeFilters : () => {
+                      setNaturalPreview(false);
+                      setFilterVisibility("open");
+                    }}
+                  >
+                    <SlidersHorizontal size={16} />
+                  </button>
                 {view === "grid" && boot.settings.showColumnControls === true && (
                   <div
                     className="gallery-controls"

@@ -1,0 +1,9 @@
+{
+  "status": "工具栏稳定锚点 · 待验收",
+  "directory": "releases/v0.6.13-stable-toolbar-20261214",
+  "executable": "Shiqian-v0.6.13-StableToolbar-Windows-x64.exe",
+  "sha256": "1b5db11850e4bb47ee70e259e967b0be3c512df9f456565e786f2f255ed2ee70",
+  "checksumsSha256": "f3078b587a851d2f7b331cf41a1a54fd900aefdb72a1b18410f1779531783da4",
+  "frontendSha256": "d53a288624788af3659849ba1cecdb611a8dd637826aaad2b1cfbdb31fdf231b",
+  "designSha256": "2c8b566d3e7626e4613ad603d92e24a56c815b6b74a57de90a5e0a1135e4e063"
+}
