@@ -1,18 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { PanelsTopLeft, FileText, ScanSearch } from "lucide-react";
+import { PanelsTopLeft, FileText } from "lucide-react";
 import "./reader-controls.css";
 import { api, type LocalFile, message } from "./api";
 import { t as ui } from "./i18n";
-import { GlideSelect } from "./GlideSelect";
+import {
+  OFFICE_ENGINE_CHANGED,
+  officeEngineKey,
+  type OfficeEngine,
+} from "./office-engines";
 import { PdfReader } from "./PdfReader";
 import { readerLocation } from "./search/anchors";
 import "./office-layout.css";
-type Engine = { engine: string; kind: string };
-const names: Record<string, string> = {
-  microsoft: "Microsoft Office",
-  wps: "WPS Office",
-  libreoffice: "LibreOffice",
-};
 export function OfficeLayout({
   file,
   children,
@@ -22,8 +20,7 @@ export function OfficeLayout({
   children?: ReactNode;
   legacyContent?: (engine: string) => ReactNode;
 }) {
-  const [engines, setEngines] = useState<Engine[]>([]),
-    [engine, setEngine] = useState(""),
+  const [engine, setEngine] = useState(""),
     [mode, setMode] = useState(() => {
       const target = file.contentMatch?.anchor && readerLocation(file);
       const hasLocation =
@@ -42,22 +39,15 @@ export function OfficeLayout({
   function refresh() {
     setLoading(true);
     setError("");
-    void api<{ engines: Engine[] }>("office.engines")
+    void api<{ engines: OfficeEngine[] }>("office.engines")
       .then((result) => {
         setAttempt((value) => value + 1);
         const available = result.engines.filter((e) => e.kind === kind);
-        setEngines(available);
-        setEngine((current) =>
-          available.some(
-            (e) =>
-              e.engine ===
-              (current ||
-                localStorage.getItem("shiqian:office-engine:" + kind)),
-          )
-            ? current ||
-              localStorage.getItem("shiqian:office-engine:" + kind) ||
-              ""
-            : available[0]?.engine || "",
+        const preferred = localStorage.getItem(officeEngineKey(kind));
+        setEngine(
+          available.find((e) => e.engine === preferred)?.engine ||
+            available[0]?.engine ||
+            "",
         );
       })
       .catch((e) => setError(message(e)))
@@ -66,6 +56,10 @@ export function OfficeLayout({
   useEffect(() => {
     if (mode === "layout" || legacyContent) refresh();
   }, [kind, mode]);
+  useEffect(() => {
+    window.addEventListener(OFFICE_ENGINE_CHANGED, refresh);
+    return () => window.removeEventListener(OFFICE_ENGINE_CHANGED, refresh);
+  }, [kind]);
   return (
     <section className="office-layout">
       <div className="office-layout-toolbar">
@@ -93,58 +87,30 @@ export function OfficeLayout({
             </button>
           )}
         </div>
-        {mode === "layout" && engines.length > 0 && (
-          <GlideSelect
-            value={engine}
-            options={[
-              ...engines.map((e) => ({
-                value: e.engine,
-                label: names[e.engine],
-              })),
-              { value: "install", label: ui("安装增强组件") },
-            ]}
-            onChange={(value) => {
-              if (value === "install") {
-                void api("office.component").catch((e) => setError(message(e)));
-                return;
-              }
-              setEngine(value);
-              localStorage.setItem("shiqian:office-engine:" + kind, value);
-            }}
-            ariaLabel={ui("预览引擎")}
-          />
-        )}
-        {mode === "layout" && (
-          <div className="reader-mode-control">
-            <button
-              className="button quiet"
-              onClick={refresh}
-              disabled={loading}
-            >
-              <ScanSearch size={14} />
-              {ui("检测引擎")}
-            </button>
-          </div>
-        )}
       </div>
-      {error && engine && <p role="alert" className="office-engine-error">{error}</p>}
+      {error && engine && (
+        <p role="alert" className="office-engine-error">
+          {error}
+        </p>
+      )}
       {mode === "content" ? (
         legacyContent && loading && !engine ? (
           <div className="office-engine-status" role="status">
             <span className="sr-only">{ui("正在检测本机预览引擎…")}</span>
           </div>
         ) : (
-          children ||
-          (engine && legacyContent?.(engine)) || (
-            <></>
-          )
+          children || (engine && legacyContent?.(engine)) || <></>
         )
       ) : loading && !engine ? (
         <div className="office-engine-status" role="status">
           <span className="sr-only">{ui("正在检测本机预览引擎…")}</span>
         </div>
       ) : engine ? (
-        <PdfReader key={`${file.id}:${engine}:${attempt}`} file={file} engine={engine} />
+        <PdfReader
+          key={`${file.id}:${engine}:${attempt}`}
+          file={file}
+          engine={engine}
+        />
       ) : (
         <div className="reader-message">
           <p>

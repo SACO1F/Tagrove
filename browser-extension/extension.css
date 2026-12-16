@@ -1,11 +1,15 @@
 :root {
   color-scheme: light dark;
   --accent: #315c9c;
-  --surface: #f5f7fb;
-  --text: #2c3037;
-  --muted: #727781;
-  --line: #d6deec;
+  --surface: #f6f5f1;
+  --text: #22282f;
+  --muted: #5c6470;
+  --line: #dcddd9;
   --control: #fff;
+  --radius-control: 8px;
+  --radius-panel: 14px;
+  --step: 4px;
+  --hover: color-mix(in srgb, var(--accent) 9%, var(--control));
 }
 * {
   box-sizing: border-box;
@@ -32,12 +36,14 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: calc(3 * var(--step));
+  padding-bottom: calc(3 * var(--step));
+  border-bottom: 1px solid var(--line);
 }
 h1 {
   font-size: 20px;
   margin: 0;
-  font-weight: 650;
+  font-weight: 600;
 }
 a {
   color: var(--accent);
@@ -54,7 +60,7 @@ textarea {
   margin-top: 6px;
   background: var(--control);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius-control);
   padding: 10px;
   color: var(--text);
   font: inherit;
@@ -82,7 +88,7 @@ button {
   font: inherit;
   padding: 10px 16px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: white;
   cursor: pointer;
@@ -149,15 +155,15 @@ textarea {
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: #181e2a;
-    --text: #e7ebef;
-    --muted: #b0bac5;
-    --line: #42516a;
-    --control: #222c3b;
+    --surface: #1b1e22;
+    --text: #eceff2;
+    --muted: #acb5bf;
+    --line: #424953;
+    --control: #24282e;
     --accent: #a8c7f1;
   }
   button:not(.secondary) {
-    color: #182235;
+    color: #17191d;
   }
 }
 
@@ -210,7 +216,7 @@ textarea {
   max-height: 220px;
   object-fit: contain;
   margin: 14px auto;
-  border-radius: 18px;
+  border-radius: var(--radius-control);
 }
 #image-field {
   margin: 16px 0;
@@ -248,7 +254,7 @@ textarea {
   color: var(--text);
   font-size: 12px;
   padding: 4px 9px;
-  border-radius: 18px;
+  border-radius: var(--radius-control);
 }
 .tag-search-label {
   margin: 8px 0;
@@ -271,7 +277,7 @@ textarea {
   background: var(--control);
   border: 1px solid var(--line);
   padding: 5px 9px;
-  border-radius: 18px;
+  border-radius: var(--radius-control);
   font-size: 13px;
   cursor: pointer;
 }
@@ -298,31 +304,31 @@ textarea {
   clip-path: inset(50%);
 }
 
-/* Chrome owns the external popup frame; the content uses one consistent large-radius family. */
+/* Popup content remains usable when the host constrains the available width. */
 html:has(#capture-form) {
-  width: 380px;
+  width: min(380px, 100vw);
   min-width: 0;
   max-height: 600px;
   overflow-y: auto;
   overflow-x: hidden;
-  border-radius: 24px;
+  border-radius: var(--radius-panel);
 }
 body:has(#capture-form) {
   width: 100%;
   min-width: 0;
-  border-radius: 24px;
+  border-radius: var(--radius-panel);
 }
 body:has(#capture-form) main {
   padding: 20px;
 }
 button,
 .button {
-  border-radius: 999px;
+  border-radius: var(--radius-control);
 }
 
 .failure-diagnostic {
   border: 1px solid var(--line, #cbd7cf);
-  border-radius: 18px;
+  border-radius: var(--radius-control);
   padding: 16px;
   margin-top: 12px;
   min-width: 0;
@@ -356,3 +362,19 @@ button,
 
 .extension-brand { display: flex; align-items: center; gap: 9px; }
 .extension-brand img { flex-shrink: 0; border-radius: 7px; object-fit: contain; }
+
+header {flex-wrap:wrap}
+header a {font-size:13px;text-decoration:none}
+header a:hover {text-decoration:underline}
+input:not([type="radio"],[type="checkbox"]), textarea {padding:8px 10px}
+#capture-form > label, .tag-search-label {font-weight:500}
+#capture-form input {font-weight:400}
+.connection-row {font-variant-numeric:tabular-nums}
+.connection-row p {margin:0}
+button.secondary:hover:not(:disabled), .tag-choice:hover {background:var(--hover); border-color:var(--accent)}
+#submit {font-weight:600}
+#submit:hover:not(:disabled) {background:color-mix(in srgb,var(--accent) 88%,var(--text))}
+@media(max-width:390px) {
+  body:has(#capture-form) main {padding:16px}
+  .choice {margin-inline-end:10px}
+}

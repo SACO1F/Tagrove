@@ -127,6 +127,8 @@ mod search;
 mod pdf_index;
 #[path = "../../src/db.rs"]
 mod db;
+#[path = "../../src/notebook_state.rs"]
+mod notebook_state;
 #[path = "../../src/fsops.rs"]
 mod fsops;
 #[path = "../../src/model.rs"]

@@ -93,15 +93,16 @@
         --plum: #6c4898;
         --ink: #22282f;
         --body: #465261;
-        --muted: #5f6976;
+        --muted: #5c6470;
         --faint: #5a6472;
-        --paper: #fffdf8;
-        --paper-2: #f8f5ee;
-        --ground: #efe9df;
+        --paper: #fff;
+        --paper-2: #f6f5f1;
+        --ground: #eeede8;
         --line: rgba(34, 40, 47, 0.13);
         --line-2: rgba(34, 40, 47, 0.07);
         --r: 14px;
-        --r-sm: 10px;
+        --r-sm: 8px;
+        --turn: 200ms cubic-bezier(.22,1,.36,1);
         --sh-1:
           0 1px 2px rgba(41, 52, 68, 0.07), 0 2px 6px rgba(41, 52, 68, 0.05);
         --sh-2:
@@ -284,7 +285,7 @@
         transition:
           background 0.16s ease,
           box-shadow 0.16s ease,
-          transform 0.16s ease,
+          transform var(--turn),
           border-color 0.16s ease;
       }
       .btn-primary {
@@ -295,7 +296,7 @@
       .btn-primary:hover {
         background: var(--ultra-deep);
         box-shadow: var(--sh-2);
-        transform: translateY(-1px);
+        transform: translateY(-2px);
       }
       .btn-primary:active {
         background: var(--ultra-deep);
@@ -343,7 +344,7 @@
         position: sticky;
         top: 0;
         z-index: 60;
-        background: rgba(255, 253, 248, 0.92);
+        background: color-mix(in srgb, var(--paper-2) 94%, transparent);
         backdrop-filter: saturate(140%) blur(8px);
         border-bottom: 1px solid var(--line);
       }
@@ -1609,9 +1610,9 @@
       }
       .demo {
         min-width: 0;
-        background: rgba(255, 253, 248, 0.72);
+        background: color-mix(in srgb, var(--paper-2) 85%, transparent);
         border: 1px solid rgba(94, 80, 58, 0.2);
-        border-radius: 18px;
+        border-radius: var(--r);
         box-shadow: var(--sh-2);
         overflow: hidden;
       }
@@ -2376,6 +2377,15 @@
         .dl-side .links a {
           padding-block: 10px;
         }
+      }
+      .top .brand, .demo-heading h2 {font-weight:600}
+      .band .shot {border-color:var(--line); box-shadow:var(--sh-1)}
+      .nav a {text-underline-offset:6px}
+      .nav a:hover {text-decoration:underline}
+      .band h2 {text-wrap:balance}
+      .dl-item {font-variant-numeric:tabular-nums}
+      @media (prefers-reduced-motion:reduce) {
+        .btn:hover, .btn:active {transform:none}
       }
 </style>
   </head>

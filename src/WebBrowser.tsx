@@ -1,12 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  RotateCw,
-  ExternalLink,
-  Globe,
-  BookOpen,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCw, ExternalLink } from "lucide-react";
 import { api, message, type LocalFile } from "./api";
 import { t as ui } from "./i18n";
 import "./web-browser.css";
@@ -18,7 +11,7 @@ export function WebBrowser({
   file: LocalFile;
   children: ReactNode;
 }) {
-  const [online, setOnline] = useState(true),
+  const [online] = useState(true),
     [error, setError] = useState("");
   const host = useRef<HTMLDivElement>(null);
   const activeSession = useRef("");
@@ -159,31 +152,6 @@ export function WebBrowser({
   return (
     <section className="web-browser-reader">
       <div className="web-browser-toolbar">
-        <div
-          className="reader-control-group reader-mode-control"
-          role="group"
-          aria-label={ui("网页预览模式")}
-        >
-          <button
-            className="button quiet"
-            aria-pressed={online}
-            onClick={() => {
-              setError("");
-              setOnline(true);
-            }}
-          >
-            <Globe size={14} />
-            {ui("在线网页")}
-          </button>
-          <button
-            className="button quiet"
-            aria-pressed={!online}
-            onClick={() => setOnline(false)}
-          >
-            <BookOpen size={14} />
-            {ui("阅读副本")}
-          </button>
-        </div>
         {online && (
           <>
             {[

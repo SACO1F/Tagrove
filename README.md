@@ -19,15 +19,14 @@
 
 ---
 
-**最新版本 / Latest release · v0.6.13** · [更新与验收范围 / Changes and validation](docs/release-v0.6.13-public.md)
+**一份文件可以有多种用途。** 给效果图、PDF 和网页摘录加上同一个项目标签，就能一起找回它们。原文件可以留在各自的文件夹里，无需为每个项目复制一份。
 
-[网页采集隐私政策 / Web capture privacy policy](docs/privacy-policy.md) · [商店审核测试说明 / Store review testing](docs/store-review-v0.6.13-edge-store.1.md)
+**One file can serve several projects.** Tag a rendering, a PDF and a web excerpt with the same project name to find them together. Keep the originals in their existing folders.
 
-**文件留在熟悉的位置，标签把它们重新联系起来。** 同一张效果图可以同时属于“项目参考”“建筑外墙”和“待讨论”；一份 PDF 可以与网页摘录、图片放在同一组搜索结果中。Tagrove 让整理与找回围绕用途展开，减少为了分类反复复制文件。
-
-**Keep files where they belong; connect them with tags.** An image can belong to a project, a topic and a task at once. Find a PDF alongside related images and web excerpts, using the way you remember the material rather than a single folder hierarchy.
-
-![Tagrove v0.6.12 群青主题工作台 / Ultramarine workspace](docs/images/tagrove-v0.6.12-workspace.png)
+| 选择版本 / Choose a version | 适用场景 / When to use it |
+| --- | --- |
+| [正式版 / Release v0.6.13](https://github.com/SACO1F/Tagrove/releases/tag/v0.6.13) | 日常使用请下载下方安装包。[更新与验证范围](docs/release-v0.6.13-public.md)涵盖此版本。 / Download the installer below for everyday use. See the [release notes](docs/release-v0.6.13-public.md) for tested features. |
+| [开发版 / Development branch](#development) | `main` 沿用 0.6.13 版本号，包含正式版发布后的改动。 / The version number is still 0.6.13. Build from `main` to try changes made since the release. |
 
 ## 下载与安装 · Download & install
 
@@ -40,15 +39,34 @@
 | [源码 / Source ZIP](https://github.com/SACO1F/Tagrove/releases/download/v0.6.13/Shiqian-v0.6.13-source.zip) | 对应发布提交的源码。/ Source snapshot of the release commit. |
 | [SHA256 校验 / Checksums](https://github.com/SACO1F/Tagrove/releases/download/v0.6.13/SHA256SUMS.txt) | 检查下载完整性。/ Verify download integrity. |
 
-**本次已验证 Windows x64 的直接运行版。** 安装、升级与卸载尚未执行；不提供 macOS / Linux 安装包。本版未做商业代码签名，Windows 可能显示未知发布者提示。WebView2 是运行要求；安装流程可能需要联网准备该运行环境。
+**v0.6.13 正式版已验证 Windows x64 直接运行版。** 安装、升级与卸载尚未验证。仅提供 Windows x64 构建，未做商业代码签名，Windows 可能显示未知发布者提示。运行需要 WebView2，安装时可能需要联网下载。
 
-**Verified for this build: Windows x64 standalone executable.** Installation, upgrade and uninstall remain unverified. No macOS/Linux packages are provided. This release is not commercially code-signed, so Windows may show an unknown-publisher notice. WebView2 is required; setup may need a network connection to prepare it.
+**The v0.6.13 standalone executable was tested on Windows x64.** Installation, upgrade and uninstall remain unverified. Only Windows x64 builds are available. Windows may show an unknown publisher warning because the release is unsigned. Setup may need a network connection to download WebView2.
 
 升级前导出标注备份，重要原件另行备份；完全退出旧版，再安装或运行新版。安装器要求卸载旧版时保留用户信息，不要删除资料库。独立 EXE 的含义是可直接运行，**不是把资料存到 EXE 旁边的便携资料库**。不要同时运行两个版本写入同一资料库。
 
 Before upgrading, export an annotation backup and back up important originals separately. Exit the old application completely. Keep user data if the installer asks to remove an old installation. The standalone EXE is **not a portable library stored next to the executable**. Avoid simultaneous versions writing to the same library.
 
-## 产品能力 · What Tagrove can do
+<a id="development"></a>
+
+## 开发版新功能 · What's new on main
+
+以下功能需要[从源码构建](#build)。试用前请先备份资料库，尤其是需要切回正式版时。
+
+These features require a [source build](#build). Back up your library first, especially if you plan to return to the release.
+
+| 想做什么 / Task | 从哪里开始 / How to try it |
+| --- | --- |
+| 按日期找资料 / Browse by date | 在「日历」切换加入时间和修改时间，选中某一天查看资料。 / In Calendar, switch between date added and date modified, then select a day. |
+| 并排阅读 / Compare two files | 给两份资料添加同一个普通标签，打开「对页」。固定其中一页，翻看其他同标签资料。 / Give two files the same regular tag. Open Facing Pages and pin one side while browsing matches on the other. |
+| 整理手记 / Annotate a file | 在「标注」中记录用途、关联项目、标记已整理或需要关注。展开手札可对照原文写备注。 / In Annotation, add project links and notes, mark a file as organized or flag it for attention. Expand the notebook to write alongside the preview. |
+| 找回浏览器采集 / Find browser captures | 在文件夹标签中选「浏览器扩展」，再用普通标签缩小范围。旧采集记录会自动补齐来源，无需重新采集。 / Choose the browser extension source under folder tags, then narrow results with regular tags. Existing captures gain the source automatically. |
+
+## 正式版使用指南 · Release guide
+
+![Tagrove v0.6.12 群青主题工作台 / Ultramarine workspace](docs/images/tagrove-v0.6.12-workspace.png)
+
+*工作台示意图来自 v0.6.12。 / Workspace example from v0.6.12.*
 
 | 功能 / Feature | 细节 / Details |
 | --- | --- |
@@ -113,7 +131,11 @@ These are **separate optional services**. Local organization and search work wit
 
 Check the endpoint, model, key and submission scope before enabling either service. Content goes to the configured provider and may incur charges. AI suggestions enter the ordinary tag pool only after acceptance. Captures imported with manually selected tags skip automatic AI tagging. Semantic generation for new imports requires confirmation; importing alone does not mean vectors have been generated remotely.
 
-## Chrome 插件 · Chrome extension
+<a id="chrome-插件--chrome-extension"></a>
+
+## Chrome 与 Edge 网页采集 · Browser capture
+
+[网页采集隐私政策 / Privacy policy](docs/privacy-policy.md) · [商店审核测试说明 / Store review testing](docs/store-review-v0.6.13-edge-store.1.md)
 
 插件当前通过 **开发者模式手动加载**，界面为中文；以下英文步骤供英文用户参考。它不是单独的云端资料库，桌面程序需要运行。
 
@@ -121,17 +143,17 @@ The extension is currently **manually loaded in developer mode** and its interfa
 
 ### 安装与连接 · Install & connect
 
-1. 下载本版扩展 ZIP，解压到长期保留的目录。
-2. Chrome 打开 `chrome://extensions`，开启“开发者模式”，点击“加载已解压的扩展程序”，选择含 `manifest.json` 的文件夹。
-3. 固定扩展到工具栏；运行桌面版 0.6.13，在“偏好设置 → 浏览器采集”连接 Chrome 扩展。
+1. 下载对应浏览器的扩展 ZIP，解压到长期保留的目录。
+2. 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，加载含 `manifest.json` 的已解压目录。
+3. 固定扩展到工具栏，运行桌面版 0.6.13，在「偏好设置 → 浏览器采集」选择对应浏览器并连接。Chrome 与 Edge 的队列互相独立。
 4. 回到普通 HTTP／HTTPS 网页，点击插件图标，检查已连接桌面版本。
-5. 升级扩展时覆盖**原目录**后点击“重新加载”，保留原 Chrome 配置、扩展 ID 和待处理队列。移动 EXE 后在桌面修复浏览器连接。
+5. 升级扩展时覆盖**原目录**后点击“重新加载”，保留原浏览器配置、扩展 ID 和待处理队列。移动 EXE 后在桌面修复浏览器连接。
 
-1. Download the extension ZIP and unpack it into a permanent directory.
-2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
-3. Pin the extension. Run desktop 0.6.13, then connect Chrome under **Preferences → Browser capture**.
+1. Download the ZIP for your browser and unpack it into a permanent directory.
+2. Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
+3. Pin the extension. In desktop 0.6.13, select and connect your browser under **Preferences → Browser capture**. Each browser has its own queue.
 4. Open an ordinary HTTP/HTTPS page and check the desktop connection from the toolbar popup.
-5. To upgrade, replace files in the **same folder** and click **Reload**. Keep the Chrome profile, extension ID and pending queue. Repair the desktop connection after moving the EXE.
+5. To upgrade, replace files in the **same folder** and click **Reload**. Keep the browser profile, extension ID and pending queue. Repair the desktop connection after moving the EXE.
 
 ### 采集和选标签 · Capture & choose tags
 
@@ -183,21 +205,39 @@ On A, select the files and export a transfer package. Send it to B, import it af
 | Ctrl＋滚轮（预览区）/ wheel over preview | 缩放内容 / Zoom content |
 | Ctrl＋S（Markdown 编辑）/ Markdown editing | 保存原文件 / Save the original file |
 
-## 开发、验证与边界 · Development, validation & limits
+<a id="build"></a>
 
-环境 / Prerequisites：Windows x64、Node.js 22+、Rust 1.90+、Microsoft C++ Build Tools、WebView2。
+## 从源码构建 · Build from source
+
+桌面端的[设计目录与维护说明](src/design/README.md)记录了视觉变量、组件规则和校验方法。历史验收包仅在本地保留。
+
+The [desktop design reference](src/design/README.md) covers design tokens, component rules and checks. Historical acceptance packages are local artifacts.
+
+环境 / Prerequisites：Windows x64、Node.js 22.12+、Rust 1.90+、Microsoft C++ Build Tools、WebView2。
 
 ```powershell
+git clone https://github.com/SACO1F/Tagrove.git
+cd Tagrove
 npm ci
 npm run build
 npm run desktop
-
-# Core regressions / 核心回归
-npm run test:auto-tags
-
-# Build installer / 构建安装包
-npm run package
 ```
+
+退出开发窗口后，在仓库根目录运行检查与打包命令。
+
+Close the development app, then run the checks and build the installer from the repository root.
+
+```powershell
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+node --experimental-strip-types scripts/check-calendar-dates.mjs
+node --experimental-strip-types scripts/check-facing-pages.mjs
+
+npm run package -- --bundles nsis -- --locked
+```
+
+生成的 EXE 位于 `src-tauri/target/release/shiqian.exe`，安装包位于 `src-tauri/target/release/bundle/nsis/`。
+
+Find the standalone EXE in `src-tauri/target/release/` and the installer in its `bundle/nsis/` subdirectory.
 
 React、TypeScript、Vite 构建界面；Tauri 2、Rust、SQLite 提供桌面能力。PDF 资源在前置构建步骤从依赖准备，无需提交生成目录。
 
@@ -206,7 +246,7 @@ The UI uses React, TypeScript and Vite; Tauri 2, Rust and SQLite power the deskt
 ```text
 src/                    工作台、浮窗、阅读、搜索 / Workspace, palette, readers, search
 src-tauri/src/          数据、引擎与本机桥接 / Storage, engines, native bridge
-browser-extension/      Chrome 采集与队列 / Chrome capture and queue
+browser-extension/      Chrome、Edge 采集与队列 / Chrome and Edge capture queues
 public/icon.png         透明 Logo 源文件 / Transparent logo source
 src-tauri/icons/        原生和安装器图标 / Native and installer icons
 docs/                   说明、验证与计划 / Guides, validation, plans

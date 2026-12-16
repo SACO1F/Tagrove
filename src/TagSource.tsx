@@ -30,14 +30,14 @@ export function TagSource({ tag, pool = false }: { tag: Tag; pool?: boolean }) {
       </span>
     );
   }
-  if (!pool && source === "folder")
+  if (!pool && (source === "folder" || tag.captureSource))
     return (
       <span
         className="source-badge source-folder"
-        data-tooltip={ui("根据文件所在的直接父文件夹自动添加")}
+        data-tooltip={tag.captureSource ? ui("来自浏览器采集的标签") : ui("根据文件所在的直接父文件夹自动添加")}
       >
         <Folder size={10} />
-        {ui("文件夹")}
+        {tag.captureSource ? ui("浏览器采集") : ui("文件夹")}
       </span>
     );
   return null;

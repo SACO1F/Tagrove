@@ -43,6 +43,8 @@ pub fn string_list(v: &Value, name: &str) -> Vec<String> {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tag {
+    #[serde(default)]
+    pub capture_source: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
     pub id: String,

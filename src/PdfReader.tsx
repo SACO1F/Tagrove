@@ -27,9 +27,11 @@ import { readerLocation } from "./search/anchors";
 export function PdfReader({
   file,
   engine,
+  facingPage = false,
 }: {
   file: LocalFile;
   engine?: string;
+  facingPage?: boolean;
 }) {
   const target = readerLocation(file);
   const targetPage = target?.kind === "pdf" ? target.page : undefined;
@@ -37,7 +39,10 @@ export function PdfReader({
   const [page, setPage] = useState(1);
   const [ocrHit, setOcrHit] = useState<OcrLine>();
   const [draft, setDraft] = useState("1");
-  const [zoom, setZoom] = useReadingValue<PdfZoom>("pdfZoom", "page");
+  // Compare at equal widths without changing either document's saved zoom.
+  const savedZoom = useReadingValue<PdfZoom>("pdfZoom", "page");
+  const comparisonZoom = useState<PdfZoom>("fit");
+  const [zoom, setZoom] = facingPage ? comparisonZoom : savedZoom;
   const position = useReadingPosition();
   const initial = useRef({
     index: targetPage ? targetPage - 1 : position.get("pdfIndex"),

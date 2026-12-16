@@ -17,6 +17,7 @@ export function inspectorWidth(value: unknown) {
 export function InspectorPane({
   open,
   minimumContentWidth = 240,
+  allowOverlay = false,
   width,
   onChange,
   onCommit,
@@ -24,6 +25,7 @@ export function InspectorPane({
 }: {
   open: boolean;
   minimumContentWidth?: number;
+  allowOverlay?: boolean;
   width: number;
   onChange: (width: number) => void;
   onCommit: (width: number) => void;
@@ -64,7 +66,8 @@ export function InspectorPane({
       clearTimeout(timer);
     };
   }, []);
-  const maximum = Math.max(0, Math.min(900, available - minimumContentWidth));
+  const overlay = allowOverlay && available < minimumContentWidth + 300;
+  const maximum = Math.max(0, Math.min(900, overlay ? available : available - minimumContentWidth));
   const minimum = Math.min(300, maximum);
   const actual = Math.min(width, maximum);
   useLayoutEffect(() => {
@@ -107,6 +110,7 @@ export function InspectorPane({
     <div
       ref={pane}
       id="workspace-inspector"
+      data-overlay={overlay}
       className={`inspector-reveal ${open ? "is-open" : ""} ${resizing ? "is-resizing" : ""} ${fitting ? "is-fitting" : ""}`}
       style={{ "--inspector-width": `${actual}px` } as CSSProperties}
       inert={!open}

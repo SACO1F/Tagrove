@@ -670,6 +670,7 @@ kbd {
   align-items: center;
   gap: 7px;
 }
+.titlebar-tools button:where(.filter-button),
 .content-meta button {
   font-size: calc(10px * var(--ui-font-scale, 1));
   color: var(--muted);

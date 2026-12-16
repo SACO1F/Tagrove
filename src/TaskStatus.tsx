@@ -30,9 +30,11 @@ export function AiTaskStatus({
   files,
   busy,
   onCancel,
+  compact = false,
 }: {
   files: LocalFile[];
   busy: boolean;
+  compact?: boolean;
   onCancel: () => void;
 }) {
   const counts: Record<string, number> = {};
@@ -100,13 +102,14 @@ export function AiTaskStatus({
         <button
           className="quiet-link task-cancel"
           disabled={busy}
+          aria-label={ui("取消识别")}
           onClick={onCancel}
           data-tooltip={ui("仅取消所选文件的任务；已发送的请求结束后丢弃结果")}
         >
-          {ui("取消识别")}
+          {compact ? <Minus size={14}/> : ui("取消识别")}
         </button>
       )}
-      {task?.error && <small>{message(task.error)}</small>}
+      {!compact && task?.error && <small>{message(task.error)}</small>}
     </div>
   );
 }

@@ -30,22 +30,16 @@ const defaults = {
   exclude: [],
 } satisfies Partial<Query>;
 
+export function filterCount(q: Query) {
+  return q.kinds.length + q.include.length + q.exclude.length + [
+    q.searchScope && q.searchScope !== "all", q.status, q.captureKind,
+    q.sourceHost?.trim(), q.directory, q.mode !== defaults.mode,
+    q.dateBasis === "added" || q.dateBasis === "viewed" || q.from != null || q.to != null,
+  ].filter(Boolean).length;
+}
+
 export function hasFilterConditions(q: Query) {
-  return Boolean(
-    q.kinds.length ||
-    (q.searchScope && q.searchScope !== "all") ||
-    q.status ||
-    q.captureKind ||
-    q.sourceHost?.trim() ||
-    q.directory ||
-    q.dateBasis === "added" ||
-    q.dateBasis === "viewed" ||
-    q.from != null ||
-    q.to != null ||
-    q.mode !== defaults.mode ||
-    q.include.length ||
-    q.exclude.length,
-  );
+  return filterCount(q) > 0;
 }
 
 function FilterRow({
@@ -350,7 +344,8 @@ export function FilterDetails({
         </FilterRow>
 
         <FilterRow className="filter-time-row" label={ui("时间范围")}>
-          <div className="filter-dates">
+          <div className="filter-dates time-range-controls">
+            <div className="time-range-main">
             <GlideSelect
               ariaLabel={ui("日期依据")}
               value={current.dateBasis || "modified"}
@@ -368,7 +363,7 @@ export function FilterDetails({
                 { value: "viewed", label: ui("查看时间") },
               ]}
             />
-            <div className="filter-date-fields" key={dateRevision}>
+            <div className="filter-date-fields date-range-group" key={dateRevision}>
               <DateFilter
                 aria-label={dateLabels[0]}
                 value={
@@ -403,22 +398,27 @@ export function FilterDetails({
                 }}
               />
             </div>
-            <div className="filter-date-shortcuts">
+            </div>
+            <div className="filter-date-shortcuts quick-days-group">
               <button
+                aria-label={ui("近7天")}
                 type="button"
                 onClick={() => {
                   recent(7);
                 }}
               >
-                {ui("近7天")}
+                <span>{ui("近7天")}</span>
+                <span className="filter-days-short" aria-hidden="true">7d</span>
               </button>
               <button
+                aria-label={ui("近30天")}
                 type="button"
                 onClick={() => {
                   recent(30);
                 }}
               >
-                {ui("近30天")}
+                <span>{ui("近30天")}</span>
+                <span className="filter-days-short" aria-hidden="true">30d</span>
               </button>
               <label className="filter-date-custom">
                 <span>{ui("近")}</span>
@@ -587,5 +587,38 @@ export function FilterDetails({
         </span>
       </footer>
     </section>
+  );
+}
+export function ActiveFilters({ query: q, tags, onOpen }: {
+  query: Query;
+  tags: Tag[];
+  onOpen: () => void;
+}) {
+  const names = new Map(tags.map(tag => [tag.id, tag.name]));
+  const labels: Record<string, string> = {
+    available: ui("可用"), missing: ui("文件缺失"), offline: ui("存储离线"),
+    inaccessible: ui("访问异常"), web_page: ui("网页链接"),
+    web_excerpt: ui("文字摘录"), web_image: ui("网页图片"),
+  };
+  const conditions = [
+    ...q.kinds.map(id => kindNames[id] ?? id),
+    q.searchScope === "name" && ui("仅文件名"),
+    q.searchScope === "body" && ui("仅正文"),
+    q.status && (labels[q.status] ?? q.status),
+    q.captureKind && (labels[q.captureKind] ?? q.captureKind),
+    q.sourceHost, q.directory,
+    q.dateBasis === "added" ? ui("加入时间") : q.dateBasis === "viewed"
+      ? ui("查看时间") : (q.from != null || q.to != null) && ui("修改时间"),
+    (q.from != null || q.to != null) &&
+      [q.from == null ? "…" : localDateValue(new Date(q.from)),
+       q.to == null ? "…" : localDateValue(new Date(q.to - 1))].join(" – "),
+    q.mode === "any" && ui("任一标签"),
+    ...q.include.map(id => names.get(id) ?? id),
+    ...q.exclude.map(id => tf("排除{0}", names.get(id) ?? id)),
+  ].filter(Boolean).join("  ·  ");
+  return (
+    <button className="active-filter-summary" onClick={onOpen} title={conditions}>
+      {conditions}
+    </button>
   );
 }

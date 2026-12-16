@@ -250,23 +250,26 @@ export function ProjectsWorkspace({
     >
       <div ref={layoutBounds} className={`projects-layout ${creating ? "is-creating" : ""} ${workspaceView === "graph" && !creating ? "is-floating-graph" : ""}`}>
         <FloatingProjectPanel heightStorageKey="shiqian-project-graph-panel-height" panelControl={graphPanel} bounds={layoutBounds} floating={workspaceView === "graph" && !creating} projectName={p?.name} projectState={p?.state}>
-          {(!creating || projects.length > 0) && <div className="project-switcher">
+          <div className="project-switcher">
             <GlideSelect
               ariaLabel={ui("项目列表")}
-              value={pid}
+              value={creating ? "" : pid}
               disabled={busy || listLoading || !projects.length}
               onChange={(value) => void choose(value)}
-              options={(["active", "archived"] as const).flatMap((state) =>
-                projects
-                  .filter((project) => project.state === state)
-                  .map((project) => ({
-                    value: project.id,
-                    label: project.name,
-                    group: ui(state === "active" ? "进行中" : "已归档"),
-                  })),
-              )}
+              options={[
+                ...(creating ? [{ value: "", label: ui("新建项目") }] : []),
+                ...(["active", "archived"] as const).flatMap((state) =>
+                  projects
+                    .filter((project) => project.state === state)
+                    .map((project) => ({
+                      value: project.id,
+                      label: project.name,
+                      group: ui(state === "active" ? "进行中" : "已归档"),
+                    })),
+                ),
+              ]}
             />
-            <button
+            {!creating && <button
               className="button project-action-button"
               aria-label={ui("刷新项目")}
               data-tooltip={ui("刷新项目")}
@@ -274,8 +277,8 @@ export function ProjectsWorkspace({
               onClick={() => void refresh()}
             >
               <RefreshCw size={15} />
-            </button>
-          </div>}
+            </button>}
+          </div>
           <div className="project-sidebar-summary" ref={setSidebarHost} />
           <div
             className="project-sidebar-graph"
@@ -391,7 +394,7 @@ export function ProjectsWorkspace({
                     </header>
                     {p.goal && !editing && (
                       <details className="project-goal-section">
-                        <summary>{ui("项目目标")}</summary>
+                        <summary>{ui("项目备注")}</summary>
                         <p className="project-goal">{p.goal}</p>
                       </details>
                     )}
@@ -432,7 +435,7 @@ export function ProjectsWorkspace({
                           />
                         </label>
                         <label>
-                          {ui("项目目标")}
+                          {ui("项目备注")}
                           <textarea
                             value={draft.goal}
                             disabled={busy}

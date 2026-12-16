@@ -18,6 +18,7 @@ mod web_browser;
 pub mod capture_bridge;
 pub mod capture_browser;
 mod db;
+mod notebook_state;
 mod floating;
 mod desktop;
 mod fsops;
@@ -1538,6 +1539,9 @@ fn dispatch(state: &AppState, app: &tauri::AppHandle, action: &str, v: &Value) -
         "evidence.create" | "evidence.update" => state.store()?.evidence_mutate(action,v),
         "operations.list" => state.store()?.operations_list(v),
         "operations.undo" => state.store()?.operation_undo(v),
+        "annotation.get" => state.store()?.annotation_get(str_arg(v,"id")?),
+        "annotation.put" => state.store()?.annotation_put(v),
+        "annotation.projects" => state.store()?.annotation_projects(str_arg(v,"id")?),
         "projects.list" | "projects.get" => state.store()?.projects_read(action, v),
         action if action.starts_with("branches.") => state.store()?.branch_command(action, v),
         action if action.starts_with("methods.") => state.store()?.method_command(action, v),
@@ -1775,6 +1779,7 @@ async fn api(
                     | "evidence.update"
                     | "operations.undo"
                     | "projects.import.commit"
+                    | "annotation.put"
                     | "projects.create"
                     | "boards.create"
                     | "boards.apply"

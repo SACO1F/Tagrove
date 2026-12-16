@@ -914,7 +914,7 @@ mod tests {
         let fid = first["id"].as_str().unwrap();
         let file = store.file(fid).unwrap();
         assert_eq!(file.kind, "image");
-        assert!(file.tags.is_empty());
+        assert_eq!(file.tags.len(),1);assert_eq!(file.tags[0].name,"浏览器扩展");assert_eq!(file.tags[0].source,"folder");
         assert!(file.ai_task.is_none());
         assert_eq!(store.image_receipt(&a).unwrap().unwrap()["id"], first["id"]);
         let mut different = req("第二来源");
@@ -1015,7 +1015,7 @@ mod tests {
         assert_eq!(file["kind"], "image");
         assert_eq!(file["note"], "图片备注");
         assert_eq!(file["favorite"], true);
-        assert_eq!(file["tags"][0]["name"], "网页图片");
+        assert!(file["tags"].as_array().unwrap().iter().any(|t|t["name"]=="网页图片"));
         assert_eq!(
             fs::read(file["path"].as_str().unwrap()).unwrap(),
             fs::read(&original.path).unwrap()

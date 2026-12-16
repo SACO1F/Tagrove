@@ -57,20 +57,20 @@ export function ProjectComposer({
         </label>
         <label>
           <span>
-            {ui("项目目标")}
+            {ui("项目备注")}
             <small>{ui("选填")}</small>
           </span>
           <textarea
-            aria-label={ui("项目目标")}
+            aria-label={ui("项目备注")}
             rows={4}
             disabled={busy}
             value={goal}
             aria-invalid={longGoal}
             onChange={(e) => setGoal(e.target.value)}
-            placeholder={ui("记录你想解决的问题，或需要收集的资料。")}
+            placeholder={ui("记录项目背景、进展或其他备注。")}
           />
           {longGoal && (
-            <em role="alert">{ui("项目目标超过 16 KiB，请缩短内容。")}</em>
+            <em role="alert">{ui("项目备注超过 16 KiB，请缩短内容。")}</em>
           )}
         </label>
         <div className="project-actions">

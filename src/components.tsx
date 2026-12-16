@@ -1,3 +1,5 @@
+import { AnnotationNotebook } from "./AnnotationNotebook";
+import { OfficeEngineSettings } from "./OfficeEngineSettings";
 import { ProjectGraph } from "./ProjectGraph";
 import { MaterialCalendar } from "./calendar/MaterialCalendar";
 import type { Basis, CalendarCursor } from "./calendar/dates";
@@ -61,6 +63,10 @@ import {
   RefreshCw,
   Maximize2,
   Sparkles,
+  Flag,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
 } from "lucide-react";
 import {
   LocalFile,
@@ -85,6 +91,7 @@ import { FileTagsHover } from "./FileTagsHover";
 import { AutoTagSettings } from "./AutoTagSettings";
 import { reducedMotion, useTagArrival } from "./microMotion";
 import { AiTaskStatus } from "./TaskStatus";
+import "./annotation-layout.css";
 import { BackupStatus } from "./SupportPanel";
 
 export function Modal({
@@ -329,6 +336,7 @@ export function FilesView({
         parseFloat(style.paddingRight),
     );
     element.scrollTop = offsets.current[view] ?? 0;
+    element.classList.toggle("is-scrolled", element.scrollTop > 0);
     const capture = () => {
       motionSnapshot.current.clear();
       element
@@ -420,7 +428,10 @@ export function FilesView({
       tabIndex={0}
       onScroll={() => {
         const el = scroll.current;
-        if (el) offsets.current[view] = el.scrollTop;
+        if (el) {
+          offsets.current[view] = el.scrollTop;
+          el.classList.toggle("is-scrolled", el.scrollTop > 0);
+        }
         if (
           el &&
           view !== "calendar" &&
@@ -661,14 +672,17 @@ export function TagPicker({
   placeholder = ui("添加标签"),
   busy = false,
   appliedIds = [],
+  inline = false,
 }: {
   tags: Tag[];
+  inline?: boolean;
   appliedIds?: string[];
   onPick: (tag: Tag) => void;
   onCreate: (name: string) => void;
   placeholder?: string;
   busy?: boolean;
 }) {
+  const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -701,12 +715,30 @@ export function TagPicker({
     else onCreate(text.trim());
     setText("");
     setOpen(false);
+    setEditing(false);
   }
   return (
-    <div className="tag-picker" ref={root}>
+    <div className={`tag-picker ${inline ? "tag-picker-inline" : ""}`} ref={root}
+      onBlur={(e) => { if (inline && !e.currentTarget.contains(e.relatedTarget)) { setEditing(false); setOpen(false); setText(""); } }}
+    >
+      {inline && <button className="editable-tag annotation-add-tag" style={{visibility: editing ? "hidden" : undefined}} aria-hidden={editing || undefined} tabIndex={editing ? -1 : undefined} disabled={busy} onClick={() => {
+        const el = root.current;
+        if (el) {
+          const anchor = el.getBoundingClientRect();
+          const bounds = (el.closest(".notebook-scroll") || el.parentElement)!.getBoundingClientRect();
+          for (const [part, preferred] of [["editor", 160], ["menu", 240]] as const) {
+            const width = Math.min(preferred, bounds.width);
+            el.style.setProperty(`--tag-${part}-width`, `${width}px`);
+            el.style.setProperty(`--tag-${part}-left`, `${Math.min(0, bounds.right - anchor.left - width)}px`);
+          }
+        }
+        setEditing(true);
+      }}><Plus size={12}/>{ui("添加标签")}</button>}
+      {(!inline || editing) && <>
       <div className="tag-input">
         <Plus size={14} />
         <input
+          autoFocus={inline}
           aria-label={placeholder}
           placeholder={placeholder}
           value={text}
@@ -723,6 +755,7 @@ export function TagPicker({
             }
             if (e.key === "Escape") {
               setOpen(false);
+              if (inline) { setEditing(false); setText(""); }
               e.stopPropagation();
             }
           }}
@@ -730,6 +763,7 @@ export function TagPicker({
       </div>
       {open && (
         <div className="tag-options">
+          <div className="tag-options-scroll">
           {choices.map((t) => (
             <button
               key={t.id}
@@ -737,6 +771,7 @@ export function TagPicker({
                 onPick(t);
                 setText("");
                 setOpen(false);
+                setEditing(false);
               }}
             >
               <span>
@@ -756,8 +791,10 @@ export function TagPicker({
           {!text.trim() && !choices.length && (
             <></>
           )}
+          </div>
         </div>
       )}
+      </>}
     </div>
   );
 }
@@ -783,6 +820,7 @@ export function Inspector({
   onConfirmAI,
   onConfigureAI,
   onContentSaved,
+  onFavorite, onFollow, onProject, onNavigate, previousAvailable, nextAvailable, onRefresh, onNotice,
   busy,
 }: {
   files: LocalFile[];
@@ -805,10 +843,20 @@ export function Inspector({
   onConfirmAI: (tag: Tag) => void;
   onConfigureAI: () => void;
   onContentSaved: (undoId?: string) => void;
+  onRefresh?: () => Promise<void>;
+  onNotice?: (text: string, error?: boolean) => void;
+  onFavorite: () => void;
+  onFollow: () => void;
+  onProject: () => void;
+  onNavigate: (direction: number) => void;
+  previousAvailable: boolean;
+  nextAvailable: boolean;
   busy: boolean;
 }) {
   const f = files[0];
   const [tab, setTab] = useState("content");
+  const [expanded, setExpanded] = useState(false);
+  const [aiExpanded, setAiExpanded] = useState(false);
   const tagsContainer = useRef<HTMLDivElement>(null);
   const metadata = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -817,6 +865,11 @@ export function Inspector({
   const allTags = [
     ...new Map(files.flatMap((f) => f.tags).map((t) => [t.id, t])).values(),
   ];
+  const singleAnnotation = files.length === 1 && tab === "annotation";
+  const folderTags = allTags.filter(t => t.source === "folder");
+  const suggestions = files.length === 1 ? allTags.filter(t => t.source === "ai" && !t.ai?.confirmed) : [];
+  const semanticTags = files.length === 1 ? allTags.filter(t => t.source !== "folder" && !suggestions.includes(t)) : allTags;
+  useEffect(() => setAiExpanded(false), [f?.id]);
   useTagArrival(tagsContainer, files.map((f) => f.id).join(":"), allTags);
   const analyzing = files.some(
     (file) =>
@@ -835,7 +888,7 @@ export function Inspector({
     );
   return (
     <aside
-      className={`inspector inspector-content-layout ${tab === "content" && files.length === 1 ? "is-content-only" : ""}`}
+      className={`inspector inspector-content-layout ${singleAnnotation ? "is-annotation" : ""} ${tab === "content" && files.length === 1 ? "is-content-only" : ""}`}
     >
       {files.length > 1 && (
         <div className="inspector-heading">
@@ -931,7 +984,7 @@ export function Inspector({
             className="icon-button"
             aria-label={ui("放大预览")}
             data-tooltip={ui("放大预览")}
-            onClick={onPreview}
+            onClick={() => singleAnnotation ? setExpanded(true) : onPreview()}
           >
             <Maximize2 size={16} />
           </button>
@@ -946,7 +999,8 @@ export function Inspector({
         </div>
       )}
       <div className="inspector-tab-body">
-        <div
+        {singleAnnotation && <AnnotationNotebook key={f.id} file={f} tags={tags} draft={draft} busy={busy} onNote={onNote} onFlush={onFlush} onReloadNote={onReloadNote} onTag={onTag} onCreateTag={onCreateTag} onConfirmAI={onConfirmAI} onAnalyze={onAnalyze} onCancelAI={onCancelAI} onConfigureAI={onConfigureAI} onFavorite={onFavorite} onReveal={onReveal} onCopy={onCopy} onNavigate={onNavigate} previousAvailable={previousAvailable} nextAvailable={nextAvailable} onRefresh={onRefresh} onNotice={onNotice} expanded={expanded} onExpanded={setExpanded}/>}
+        {!singleAnnotation && <div
           ref={metadata}
           hidden={files.length === 1 && tab === "content"}
           role={files.length === 1 ? "tabpanel" : undefined}
@@ -956,6 +1010,9 @@ export function Inspector({
         >
           {files.length === 1 && tab !== "content" ? (
             <>
+              <div className={singleAnnotation ? "annotation-file-anchor" : "detail-file-header"}>
+              {singleAnnotation && <button className="annotation-thumbnail" aria-label={ui("查看内容")} onClick={() => setTab("content")}><Preview file={f} compact /></button>}
+              <div className="annotation-file-copy">
               <div className="detail-filename-row">
                 <h2 className="detail-filename">{f.name}</h2>
                 <div className="detail-actions">
@@ -975,18 +1032,24 @@ export function Inspector({
                   >
                     <Copy size={15} />
                   </button>
+                  {singleAnnotation && <>
+                    <button className="icon-button bordered" aria-label={ui("收藏")} aria-pressed={f.favorite} disabled={busy} onClick={onFavorite}><Star size={15}/></button>
+                    <button className="icon-button bordered" aria-label={ui("关注")} aria-pressed={f.tags.some(t => t.name === "关注")} disabled={busy} onClick={onFollow}><Flag size={15}/></button>
+                  </>}
                 </div>
               </div>
               <div className="detail-meta">
                 {size(f.bytes)}
                 <span>·</span>
                 {date(f.modified)}
+                {singleAnnotation && <span className="annotation-meta-break"/>}
                 <span
                   className={`availability ${f.status === "available" ? "good" : "bad"}`}
                 >
                   {statusNames[f.status]}
                 </span>
               </div>
+              </div></div>
               {f.status !== "available" && (
                 <div className="inline-warning">
                   <AlertCircle size={16} />
@@ -1012,40 +1075,39 @@ export function Inspector({
 
           {tab === "annotation" || files.length > 1 ? (
             <>
+              <div className="annotation-ai-group">
               <div className="inspector-ai">
+                <div className="annotation-ai-status">
+                {files.some(file => file.aiTask) || suggestions.length ? <AiTaskStatus files={files} busy={busy} onCancel={onCancelAI} compact={singleAnnotation} /> : <span className="task-state-line"><Sparkles size={14}/>{ui("AI 识别")}</span>}
+                </div>
                 <div className="inspector-ai-actions">
                   <button
                     className="button quiet"
                     disabled={busy || analyzing}
+                    aria-label={ui("重新识别")}
                     onClick={onAnalyze}
                     data-tooltip={ui(
                       "更新待确认的 AI 标签，保留手工、文件夹及已确认标签",
                     )}
                   >
-                    <Sparkles size={14} />
-                    AI{" "}
-                    {analyzing
-                      ? ui("识别中")
-                      : retry
-                        ? ui("重试识别")
-                        : files.length > 1
-                          ? ui("批量识别")
-                          : f.aiTask
-                            ? ui("重新识别")
-                            : ui("识别")}
+                    {!singleAnnotation && <Sparkles size={14} />}
+                    {singleAnnotation ? <RefreshCw size={14}/> : <>{analyzing ? ui("识别中") : retry ? ui("重试识别") : files.length > 1 ? ui("批量识别") : f.aiTask ? ui("重新识别") : ui("识别")}</>}
                   </button>
+                  {singleAnnotation && (f.aiTask?.error || suggestions.some(t => t.ai?.reason)) && <button className="icon-button" aria-label={ui("识别详情")} aria-expanded={aiExpanded} onClick={() => setAiExpanded(!aiExpanded)}><ChevronDown size={14}/></button>}
                   <button className="quiet-link" onClick={onConfigureAI}>
                     {ui("设置")}
                   </button>
                 </div>
-                <AiTaskStatus files={files} busy={busy} onCancel={onCancelAI} />
               </div>
+              {aiExpanded && <div className="annotation-ai-details">{f.aiTask?.error && <p>{message(f.aiTask.error)}</p>}{suggestions.map(t => <p key={t.id}>{t.name} · {t.ai?.reason}</p>)}</div>}
+              </div>
+              {files.length === 1 && <div className="annotation-ownership"><span className="subtle">{ui("归属 / 项目")}</span>{folderTags.map(t => <span className="editable-tag" key={t.id}>{t.name}<TagSource tag={t}/></span>)}<button className="quiet-link" onClick={onProject}>{ui("加入项目")}</button></div>}
               <div className="field-heading">
                 <label>{ui("标签")}</label>
-                <span>{allTags.length}</span>
+                <span>{semanticTags.length}</span>
               </div>
               <div className="editable-tags" ref={tagsContainer}>
-                {allTags.map((t) => {
+                {semanticTags.map((t) => {
                   const count = files.filter((f) =>
                     f.tags.some((x) => x.id === t.id),
                   ).length;
@@ -1109,8 +1171,8 @@ export function Inspector({
                     </span>
                   );
                 })}
-              </div>
               <TagPicker
+                inline={files.length === 1}
                 tags={tags}
                 appliedIds={tags
                   .filter((tag) =>
@@ -1123,8 +1185,10 @@ export function Inspector({
                 onCreate={onCreateTag}
                 busy={busy}
               />
+              </div>
+              {suggestions.length > 0 && <div className="annotation-suggestions"><span className="subtle">{ui("AI 建议标签")}</span><div className="editable-tags">{suggestions.map(t => <button className="editable-tag" key={t.id} disabled={busy} aria-label={tf("确认AI标签{0}",t.name)} onClick={() => onConfirmAI(t)}><Sparkles size={12}/>{t.name}<Check size={12}/></button>)}</div></div>}
               {files.length === 1 && draft && (
-                <>
+                <div className="annotation-note">
                   <div className="field-heading">
                     <label htmlFor="file-note">{ui("备注")}</label>
                     <span className={draft.error ? "error-label" : ""}>
@@ -1134,7 +1198,7 @@ export function Inspector({
                           ? ui("保存失败")
                           : draft.text !== draft.saved
                             ? ui("待保存")
-                            : ui("已保存")}
+                            : ui("已保存")} · {ui("仅本机")}
                     </span>
                   </div>
                   <textarea
@@ -1148,9 +1212,7 @@ export function Inspector({
                     onBlur={onFlush}
                     maxLength={20000}
                   />
-                  <span className="note-caption">
-                    {ui("仅在本机保存 · 自动保存备注")}
-                  </span>
+
                   {draft.error && (
                     <div className="note-error" role="alert">
                       {message(draft.error)}
@@ -1162,7 +1224,7 @@ export function Inspector({
                       </div>
                     </div>
                   )}
-                </>
+                </div>
               )}
             </>
           ) : tab === "info" ? (
@@ -1249,7 +1311,7 @@ export function Inspector({
               </dd>
             </dl>
           ) : null}
-        </div>
+        </div>}
         {files.length === 1 && (
           <div
             className="inspector-document"
@@ -1264,6 +1326,7 @@ export function Inspector({
           </div>
         )}
       </div>
+
     </aside>
   );
 }
@@ -1826,6 +1889,7 @@ export function SettingsPanel({
         </SettingsSection>
       </SettingsGroup>
       <SettingsGroup name="files">
+        <OfficeEngineSettings />
         <AutoTagSettings
           section="folder"
           folderEnabled={boot.settings.folderAutoTagging !== false}

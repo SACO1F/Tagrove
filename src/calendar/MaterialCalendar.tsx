@@ -17,6 +17,7 @@ import {
   type CalendarCursor,
 } from "./dates";
 import "./calendar.css";
+import { GlideSelect } from "../GlideSelect";
 import { RubberSegment } from "../ReaderControls";
 
 type Props = {
@@ -76,7 +77,7 @@ function ContactSheet({
                 <strong>{file.name.replace(/\.[^.]+$/, "")}</strong>
               )}
             </span>
-            <span className="calendar-caption" data-tooltip={file.path}>
+            <span className="calendar-caption" data-tooltip={file.path} data-tooltip-placement="top">
               {file.name}
             </span>
           </button>
@@ -208,24 +209,13 @@ export function MaterialCalendar({
       <div className="calendar-spread">
         <div className="calendar-month">
           <header>
-            <label className="calendar-title">
-              <strong>{labels.month.format(month)}</strong>
-              <span>{new Date(month).getFullYear()}</span>
-              <ChevronDown size={14} />
-              <select
-                aria-label={ui("跳转到有资料的月份")}
-                value={month}
-                onChange={(e) =>
-                  go(months.get(+e.target.value) ?? +e.target.value)
-                }
-              >
-                {jumps.map((value) => (
-                  <option key={value} value={value}>
-                    {labels.yearMonth.format(value)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="calendar-title">
+              <GlideSelect ariaLabel={ui("跳转到有资料的月份")} value={String(month)}
+                onChange={value => go(months.get(Number(value)) ?? Number(value))}
+                options={jumps.map(value => ({value:String(value),label:labels.yearMonth.format(value)}))}>
+                <strong>{labels.month.format(month)}</strong><span>{new Date(month).getFullYear()}</span>
+              </GlideSelect>
+            </div>
             <div className="calendar-nav">
               <button aria-label={ui("上个月")} onClick={() => turn(-1)}>
                 <ChevronLeft size={17} />

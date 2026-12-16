@@ -912,15 +912,17 @@ function ContentReaderBody({
   file,
   onSaved,
   editable = true,
+  facingPage,
 }: {
   file: LocalFile;
   onSaved: (undoId?: string) => void;
   editable?: boolean;
+  facingPage?: boolean;
 }) {
   if (file.status !== "available")
     return <ReaderMessage error={file.error || ui("文件不可用，请重新关联")} />;
   if (file.kind === "image") return <ImageReader file={file} />;
-  if (file.kind === "pdf") return <PdfReader file={file} />;
+  if (file.kind === "pdf") return <PdfReader file={file} facingPage={facingPage} />;
   if (file.extension.toLowerCase() === "pptx")
     return (
       <OfficeLayout file={file}>
@@ -979,6 +981,7 @@ function ContentReaderBody({
 
 function ObservedContentReader(props: {
   file: LocalFile;
+  facingPage?: boolean;
   onSaved: (undoId?: string) => void;
   editable?: boolean;
 }) {

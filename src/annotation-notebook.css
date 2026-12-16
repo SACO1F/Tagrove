@@ -1,0 +1,91 @@
+/* Desk notebook: existing surfaces, type, controls and spacing tokens only. */
+.annotation-notebook { position: absolute; inset: 0; height: 100%; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; color: var(--ink); background: var(--panel); }
+.notebook-scroll { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; gap: var(--space-3); scrollbar-gutter: stable; }
+.notebook-scroll > :not(.notebook-note) { flex-shrink: 0; }
+.notebook-anchor { display: flex; align-items: stretch; gap: var(--space-3); min-width: 0; }
+.notebook-thumb { position: relative; flex: 0 0 60px; width: 60px; height: 76px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-preview); }
+.notebook-thumb .preview-image { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--time-hover) var(--ease-standard); }
+.notebook-thumb:hover .preview-image { transform: scale(1.04); }
+.notebook-magnifier { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; background: var(--glass-surface); color: var(--ink); transition: opacity var(--time-hover); }
+.notebook-thumb:is(:hover,:focus-visible) .notebook-magnifier { opacity: 1; }
+.notebook-file-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.notebook-title { display: flex; align-items: center; gap: var(--space-1); min-width: 0; flex-wrap: wrap; }
+.notebook-title .detail-filename { flex: 1 1 100px; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notebook-title .detail-actions { display: flex; gap: var(--space-1); flex: none; margin: 0; }
+.notebook-title .icon-button { width: 24px; height: 24px; min-height: 24px; min-width: 24px; padding: 0; }
+.notebook-title .icon-button:not([aria-pressed="true"]) { color: var(--muted); }
+.notebook-title .icon-button:is(:hover,[aria-pressed="true"]) { color: var(--accent); background: var(--accent-soft); }
+.notebook-meta { font-variant-numeric: tabular-nums; margin: 0; overflow-wrap: anywhere; }
+.notebook-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1); }
+.notebook-status .subtle { margin: 0; }
+.notebook-palette { display: flex; align-items: center; gap: var(--space-1); }
+.notebook-color { flex: none; width: 10px; height: 10px; min-height: 0; padding: 0; border: 1px solid var(--panel); border-radius: 50%; box-shadow: var(--control-shadow); }
+.notebook-ai { display: flex; align-items: center; height: 40px; gap: var(--space-1); padding-inline: var(--space-2); background: var(--accent-soft); border-radius: var(--radius-control); }
+.notebook-ai-summary { display: flex; align-items: center; gap: var(--space-1); flex: 1; min-width: 0; padding: 0; text-align: left; }
+.notebook-ai-summary > svg { flex: none; color: var(--accent); }
+.notebook-ai-summary > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notebook-ai-tools { display: flex; flex: none; opacity: .65; transition: opacity var(--time-hover); }
+.notebook-ai:is(:hover,:focus-within) .notebook-ai-tools { opacity: 1; }
+.notebook-ai-tools .icon-button { background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+.notebook-ai-details { display: grid; grid-template-rows: 1fr; padding-block: var(--space-2); animation: surface-fade var(--time-enter) var(--ease-enter); }
+.notebook-ai-details p { margin: 0; overflow-wrap: anywhere; }
+.notebook-ai-details pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.notebook-ownership { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.notebook-ownership > .subtle { margin: 0; }
+.notebook-source.editable-tag { background: var(--sidebar); color: var(--muted); }
+.notebook-project-picker { position: relative; max-width: 100%; }
+.notebook-project-picker > button { display: inline-flex; align-items: center; }
+.notebook-project-menu { position: absolute; z-index: 5; top: 100%; width: 220px; max-width: calc(100vw - var(--space-8)); max-height: 220px; overflow: auto; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-popover); background: var(--panel); box-shadow: var(--shadow); }
+.notebook-project-menu label { display: flex; align-items: flex-start; gap: var(--space-2); padding-block: var(--space-1); overflow-wrap: anywhere; }
+.notebook-project-menu label > span { min-width: 0; }
+.notebook-tags { display: flex; flex-direction: column; gap: var(--space-2); }
+.notebook-tags .field-heading, .notebook-note .field-heading { margin: 0; gap: var(--space-2); flex-wrap: wrap; }
+.notebook-tags .editable-tags { margin: 0; align-items: center; }
+.notebook-tags .annotation-add-tag { background: transparent; color: var(--muted); border-style: dashed; }
+.notebook-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.notebook-suggestions > .subtle { margin: 0; }
+.notebook-suggestions .editable-tag { border: 1px dashed var(--line); background: transparent; }
+.notebook-note { flex: 0 0 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.notebook-note .note-input { flex: none; min-height: 0; height: auto; aspect-ratio: 3 / 1; box-sizing: border-box; overflow-y: auto; max-width: 100%; min-width: 0; width: 100%; resize: none; padding: var(--space-4); background: var(--bg); border: 1px solid var(--line-soft); border-radius: var(--radius-control); line-height: 1.7; }
+.notebook-note .note-input:focus { border-color: var(--accent); outline: var(--focus-ring); outline-offset: -2px; }
+.notebook-templates { display: flex; flex-wrap: wrap; gap: var(--space-1); padding-block: var(--space-2); border-top: 1px dashed var(--line); }
+.notebook-templates .editable-tag { background: transparent; color: var(--muted); }
+.notebook-footer { flex-shrink: 0; margin-top: var(--space-2); }
+.notebook-footer .button { white-space: nowrap; }
+.notebook-toast { position: absolute; bottom: var(--space-12); right: var(--space-2); padding: var(--space-2); border-radius: var(--radius-control); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-lift); }
+.notebook-expanded-heading { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding-bottom: var(--space-2); }
+.notebook-backdrop { z-index: 30; }
+.modal.notebook-dialog { position: relative; display: grid; grid-template-columns: minmax(0,55fr) minmax(0,45fr); width: min(1200px,94vw); height: 92vh; max-width: none; max-height: none; padding: 0; overflow: hidden; }
+.notebook-dialog > .annotation-notebook { position: relative; padding: var(--space-4); }
+.notebook-canvas { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 0; background: var(--bg); gap: var(--space-4); padding: var(--space-5); }
+.notebook-large { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.notebook-large .preview-image { object-fit: contain; width: 100%; height: 100%; }
+.notebook-large > .preview { max-width: 100%; max-height: 100%; }
+@media (max-width: 760px) { .modal.notebook-dialog { grid-template-columns: minmax(0,1fr); grid-template-rows: 28% minmax(0,1fr); } }
+@media (prefers-reduced-motion: reduce) { .notebook-thumb .preview-image,.notebook-magnifier,.notebook-ai-tools { transition: none; } .notebook-ai-details { animation: none; } }
+
+:root :is(.app-shell,.modal) .notebook-ai-tools .icon-button { background: transparent; border-color: transparent; box-shadow: none; }
+:root :is(.app-shell,.modal) .notebook-ai-tools .icon-button:hover { background: var(--hover); color: var(--accent); }
+.notebook-title .detail-filename { font-size: var(--type-body); font-weight: var(--weight-strong); }
+
+/* Match the unframed header close control, including hover and disabled states. */
+:root :is(.app-shell,.modal) .annotation-notebook .notebook-ai-tools > button.icon-button,
+:root :is(.app-shell,.modal) .annotation-notebook .notebook-ai-tools > button.icon-button:hover {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.annotation-notebook .notebook-project-menu.glide-select-menu {
+  position: absolute; top: calc(100% + 6px); padding: 6px; overflow: hidden; border-radius: 10px;
+}
+.notebook-project-options { max-height: 206px; overflow-y: auto; scrollbar-gutter: stable; }
+.notebook-project-options > label { min-height: 32px; padding: 6px 10px; border-radius: 6px; font-size: calc(11px * var(--ui-font-scale, 1)); }
+.notebook-project-options > label:hover, .notebook-project-options > label:has(input:checked) { background: var(--accent-soft); }
+.notebook-project-options input { flex-shrink: 0; accent-color: var(--accent); }
+.notebook-project-picker > button[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+
+.notebook-ai { height: auto; min-height: 40px; padding-block: var(--space-2); align-items: flex-start; }
+.notebook-ai-summary { align-items: flex-start; }
+.notebook-ai-summary > span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.notebook-ai-summary > svg { margin-top: 2px; }

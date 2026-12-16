@@ -116,3 +116,6 @@
   font-size: 10px;
   line-height: 1.25;
 }
+
+/* Keep measurement independent of the provisional fixed left position. */
+.warm-tooltip { width: max-content; }

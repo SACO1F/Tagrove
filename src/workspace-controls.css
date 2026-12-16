@@ -209,35 +209,89 @@
   text-overflow: ellipsis;
 }
 
-.filter-dates {
-  display: grid;
-  grid-template-columns: 108px minmax(0, 1fr);
-  grid-template-areas: "basis dates" "shortcuts shortcuts";
+.filter-time-row {
+  flex-wrap: nowrap;
+}
+
+.filter-time-row .filter-label {
+  flex: 0 0 60px;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0;
+}
+
+.time-range-controls {
+  --filter-date-width: 100px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
   gap: 8px;
-  align-items: center;
+  container-type: inline-size;
+  container-name: time-range;
+}
+
+.time-range-main {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 8px;
   min-width: 0;
 }
 
-.filter-dates > .glide-select-trigger {
-  grid-area: basis;
+.time-range-main > .glide-select-trigger {
+  flex: 0 0 auto;
+  width: var(--filter-date-width);
+  min-width: var(--filter-date-width);
 }
 
-.filter-date-fields {
-  grid-area: dates;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+.date-range-group {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 7px;
+  width: fit-content;
+  gap: 2px;
   min-width: 0;
+}
+
+/* 2 × 100px dates + 2 × 7px gaps + 13px separator = 227px.
+   Adding the 100px basis selector and 8px gap gives 335px. */
+@container time-range (min-width: 227px) {
+  .date-range-group {
+    flex-direction: row;
+    width: 100%;
+    gap: 7px;
+  }
+  .date-range-group > .date-filter-field {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@container time-range (min-width: 335px) {
+  .time-range-main {
+    flex-direction: row;
+    align-items: center;
+  }
+  .date-range-group {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
 }
 
 .filter-panel .date-filter-field {
-  width: 100%;
+  width: var(--filter-date-width);
   min-width: 0;
 }
 
 .filter-date-shortcuts {
-  grid-area: shortcuts;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -248,6 +302,8 @@
 .filter-date-custom {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: 4px;
   margin-inline-start: 5px;
   color: var(--muted);
@@ -372,7 +428,7 @@
 
 .filter-tag-controls {
   display: grid;
-  grid-template-columns: clamp(88px, 25cqw, 124px) minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px;
   align-items: center;
   min-width: 0;
@@ -794,37 +850,40 @@
   }
 }
 
-@container filter-details (max-width: 490px) {
-  .filter-time-row {
-    display: grid;
-    gap: 4px;
-  }
+.filter-days-short {
+  display: none;
+}
 
-  .filter-time-row .filter-label {
-    padding-block: 0;
+@container time-range (width < 227px) {
+  .date-range-group > span {
+    color: var(--muted);
+    font-size: 12px;
   }
-
-  .filter-dates {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "basis" "dates" "shortcuts";
+  .filter-date-shortcuts > button {
+    padding-inline: 2px;
   }
+  .filter-date-custom {
+    margin-inline-start: 0;
+    gap: 2px;
+  }
+  :root .app-shell .filter-panel .filter-date-custom > input {
+    width: 38px;
+    padding-inline: 2px;
+  }
+}
 
-  .filter-dates > .glide-select-trigger {
-    width: max-content;
+@container time-range (max-width: 249px) {
+  :lang(en) .filter-date-shortcuts > button > span:first-child {
+    display: none;
+  }
+  :lang(en) .filter-days-short {
+    display: inline;
   }
 }
 
 @container filter-details (max-width: 365px) {
-  .filter-date-shortcuts > button {
-    padding-inline: 4px;
-  }
-
-  .filter-date-custom {
-    margin-inline-start: 2px;
-  }
-
   .filter-tag-controls {
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
     gap: 4px;
   }
 
@@ -1094,3 +1153,19 @@
     display: inline-block;
   }
 }
+
+/* Keep a full ISO date legible inside the compact, shared control width. */
+.app-shell .filter-panel .date-filter-field > input {
+  font-size: 12px;
+  padding-right: 30px;
+}
+
+.filter-tag-controls > .glide-select-trigger {
+  flex-shrink: 0;
+  width: max-content;
+}
+.filter-tag-controls > .filter-search-field {
+  flex: 1;
+  min-width: 0;
+}
+.quick-days-group > button { flex-shrink: 0; }

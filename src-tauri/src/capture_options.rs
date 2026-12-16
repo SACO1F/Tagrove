@@ -1,4 +1,4 @@
-//! Shared browser capture options; no folder tags or unconfirmed AI suggestions.
+//! Shared browser capture options, preserving semantic tags and capture provenance.
 use crate::{db::Store, model::*};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
@@ -51,11 +51,22 @@ impl Store {
         )
     }
 }
+pub fn attach_browser_source(conn: &Connection, fid: &str) -> Result<usize> {
+    conn.execute("INSERT OR IGNORE INTO tags(id,name,name_key,created_by) VALUES(?,?,?,'folder')",params!["browser-extension-source","浏览器扩展",key("浏览器扩展")]).map_err(sql_err)?;
+    let tid:String=conn.query_row("SELECT id FROM tags WHERE id='browser-extension-source' OR name_key=? ORDER BY CASE WHEN id='browser-extension-source' THEN 0 ELSE 1 END LIMIT 1",[key("浏览器扩展")],|r|r.get(0)).map_err(sql_err)?;
+    conn.execute("INSERT OR IGNORE INTO file_tags(file_id,tag_id,source,ai_meta) VALUES(?,?,'folder','{\"browserExtensionSource\":true}')",params![fid,tid]).map_err(sql_err)
+}
+pub fn restore_browser_sources(conn: &Connection) -> Result<()> {
+    let ids=conn.prepare("SELECT id FROM files WHERE removed_at IS NULL AND (web_source<>'' OR EXISTS(SELECT 1 FROM file_tags ft WHERE ft.file_id=files.id AND COALESCE(json_extract(ft.ai_meta,'$.captureSource'),0)=1))").map_err(sql_err)?.query_map([],|r|r.get::<_,String>(0)).map_err(sql_err)?.collect::<std::result::Result<Vec<_>,_>>().map_err(sql_err)?;
+    conn.execute_batch("SAVEPOINT browser_sources").map_err(sql_err)?;
+    let result=(|| {for id in ids {if attach_browser_source(conn,&id)?>0 {conn.execute("UPDATE files SET version=version+1 WHERE id=?",[id]).map_err(sql_err)?;}}Ok(())})();
+    match result {Ok(())=>conn.execute_batch("RELEASE browser_sources").map_err(sql_err),Err(error)=>{let _=conn.execute_batch("ROLLBACK TO browser_sources;RELEASE browser_sources");Err(error)}}
+}
 pub fn apply(conn: &Connection, fid: &str, tags: &[String], queue_ai: bool) -> Result<()> {
     conn.execute_batch("SAVEPOINT capture_labels")
         .map_err(sql_err)?;
     let result = (|| {
-        let mut changed = 0;
+        let mut changed = attach_browser_source(conn, fid)?;
         for tid in tags {
             changed+=conn.execute("INSERT INTO file_tags(file_id,tag_id,source,ai_meta) VALUES(?,?,'manual','{}') ON CONFLICT(file_id,tag_id) DO UPDATE SET source='manual',ai_meta='{}' WHERE file_tags.source<>'manual' OR file_tags.ai_meta<>'{}'",params![fid,tid]).map_err(sql_err)?;
         }
@@ -95,7 +106,7 @@ mod tests {
         let dir=crate::fsops::TmpDir::new();let mut s=Store::open(dir.path()).unwrap();
         s.conn.execute("INSERT INTO settings VALUES('ai',?)",[json!({"enabled":true,"endpoint":"http://localhost:11434/v1","model":"fixture","allowNewTags":true}).to_string()]).unwrap();
         let manual=s.create_tag("学习").unwrap();let mut r=request();r["tagIds"]=json!([manual.id]);
-        let result=s.capture(&r).unwrap();let fid=result["id"].as_str().unwrap();let f=s.file(fid).unwrap();assert_eq!(f.tags[0].source,"manual");assert_eq!(f.web_source.as_ref().unwrap().reading.as_ref().unwrap().text,"程序设计课程与正则表达式练习");
+        let result=s.capture(&r).unwrap();let fid=result["id"].as_str().unwrap();let f=s.file(fid).unwrap();assert_eq!(f.tags[0].source,"manual");assert!(!f.tags.iter().find(|t|t.id==manual.id).unwrap().capture_source);assert!(f.tags.iter().any(|t|t.name=="浏览器扩展"&&t.source=="folder"));assert!(!s.tag_pool().unwrap().iter().find(|t|t.id==manual.id).unwrap().capture_source);assert_eq!(f.web_source.as_ref().unwrap().reading.as_ref().unwrap().text,"程序设计课程与正则表达式练习");
         assert!(ai::content(dir.path(),&f).unwrap()["text"].as_str().unwrap().contains("正则表达式练习"));
         assert_eq!(result["aiQueued"],false);assert!(s.ai_task(fid).unwrap().is_none());
         s.queue_ai(&[fid.into()]).unwrap();let (job,token)=s.take_ai_job().unwrap().unwrap();
@@ -104,6 +115,31 @@ mod tests {
         let version=after.version;assert_eq!(s.capture(&r).unwrap()["duplicate"],true);assert_eq!(s.file(fid).unwrap().version,version);assert_eq!(s.ai_task(fid).unwrap().unwrap().status,"done");
         let other=s.create_tag("教程").unwrap();let mut duplicate=request();duplicate["tagIds"]=json!([other.id]);assert_eq!(s.capture(&duplicate).unwrap()["id"],fid);assert!(s.file(fid).unwrap().tags.iter().any(|t|t.id==other.id));assert_eq!(s.ai_task(fid).unwrap().unwrap().updated_at,token);
         r["tagIds"]=json!([other.id]);assert!(s.capture(&r).unwrap_err().starts_with("CAPTURE_CONFLICT"));
+    }
+    #[test]
+    fn capture_source_survives_legacy_rows_and_preserves_ordinary_tag_identity() {
+        let dir=crate::fsops::TmpDir::new();let mut s=Store::open(dir.path()).unwrap();
+        let tag=s.create_tag("扩展来源").unwrap();let mut r=request();r["tagIds"]=json!([tag.id]);
+        let result=s.capture(&r).unwrap();let fid=result["id"].as_str().unwrap();
+        let f=s.file(fid).unwrap();assert!(!f.tags.iter().find(|t|t.id==tag.id).unwrap().capture_source);assert!(f.tags.iter().any(|t|t.name=="浏览器扩展"));
+        s.conn.execute("DELETE FROM file_tags WHERE file_id=? AND source='folder'",[fid]).unwrap();restore_browser_sources(&s.conn).unwrap();
+        assert!(s.file(fid).unwrap().tags.iter().any(|t|t.name=="浏览器扩展"&&t.capture_source));
+        assert!(!s.tag_pool().unwrap().iter().find(|t|t.id==tag.id).unwrap().capture_source);
+        assert!(s.browser_tag_catalog("扩展来源").unwrap()["tags"].as_array().unwrap().iter().any(|t|t["id"]==tag.id));
+    }
+    #[test]
+    fn browser_source_is_one_folder_not_semantic_labels_and_does_not_complete_inbox() {
+        let dir=crate::fsops::TmpDir::new();let mut s=Store::open(dir.path()).unwrap();
+        let a=s.create_tag("参考素材").unwrap();let b=s.create_tag("灵感").unwrap();let mut req=request();req["tagIds"]=json!([a.id,b.id]);
+        let result=s.capture(&req).unwrap();let fid=result["id"].as_str().unwrap().to_owned();let f=s.file(&fid).unwrap();
+        assert_eq!(f.tags.iter().filter(|t|t.source=="folder").count(),1);
+        let source=f.tags.iter().find(|t|t.source=="folder").unwrap();assert_eq!(source.name,"浏览器扩展");
+        assert!(f.tags.iter().filter(|t|t.id==a.id||t.id==b.id).all(|t|!t.capture_source&&t.source=="manual"));
+        let source_id=source.id.clone();let mut q=Query::default();q.include=vec![source_id.clone()];assert_eq!(s.query(&q).unwrap()["total"],1);
+        s.sync_folder_tag(&fid,"C:/captures").unwrap();assert!(s.file(&fid).unwrap().tags.iter().any(|t|t.id==source_id));
+        let mut untagged=request();untagged["url"]=json!("https://example.test/untagged");let other=s.capture(&untagged).unwrap();let otherid=other["id"].as_str().unwrap().to_owned();
+        q=Query::default();q.scope="inbox".into();assert!(s.query(&q).unwrap()["files"].as_array().unwrap().iter().any(|f|f["id"]==otherid));
+        let before=s.file(&otherid).unwrap().version;drop(s);let s=Store::open(dir.path()).unwrap();assert_eq!(s.file(&otherid).unwrap().version,before);
     }
     #[test]
     fn browser_catalog_excludes_folders_and_pending_ai_and_disabled_ai_stays_off(){

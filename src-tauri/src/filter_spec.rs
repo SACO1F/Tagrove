@@ -30,7 +30,7 @@ impl FilterSpec {
             args.push(sv(&q.capture_kind));
         }
         match q.scope.as_str() {
-            "inbox" => sql.push_str(" AND (NOT EXISTS(SELECT 1 FROM file_tags WHERE file_id=f.id) OR EXISTS(SELECT 1 FROM file_tags WHERE file_id=f.id AND source='ai' AND COALESCE(json_extract(ai_meta,'$.confirmed'),0)=0))"),
+            "inbox" => sql.push_str(&format!(" AND ({})",crate::notebook_state::INBOX_SQL)),
             "recent" => {
                 let time = now();
                 sql.push_str(" AND f.added>=? AND f.added<=?");
@@ -38,7 +38,7 @@ impl FilterSpec {
                 args.push(iv(time));
             }
             "starred" => sql.push_str(" AND f.favorite=1"),
-            "unavailable" => sql.push_str(" AND f.status IN ('missing','offline','inaccessible')"),
+            "unavailable" => sql.push_str(&format!(" AND {}",crate::notebook_state::ATTENTION_SQL)),
             _ => {}
         }
         let include: HashSet<_> = q.include.iter().collect();

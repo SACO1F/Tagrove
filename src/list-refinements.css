@@ -15,3 +15,36 @@
 .content-snippet mark {color:inherit;background:color-mix(in srgb,var(--accent) 17%,transparent);border-radius:3px;padding:0 1px;}
 @media (max-width:1160px) {.file-list .file-art {width:34px;}}
 @media (prefers-reduced-motion:reduce) {.list-column-resizer {transition:none;}}
+/* The list scrolls behind its fixed header and floating actions. */
+:root .app-shell .workspace-file-column .file-area:has([data-layout="list"]) {
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: calc(var(--space-12) + var(--space-5));
+  scroll-padding-top: var(--space-8);
+}
+.app-shell .file-area .file-list-heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--space-8);
+  padding-block: 0;
+  align-items: stretch;
+  background: var(--bg);
+}
+.file-list-heading > span {
+  display: grid;
+  align-items: center;
+}
+.file-list-heading .list-column-resizer {
+  top: -1px;
+  bottom: -1px;
+}
+
+/* Keep a generous drag target, but draw only a text-sized divider. */
+.file-list-heading .list-column-resizer::after {
+  top: 50%;
+  bottom: auto;
+  height: 1em;
+  transform: translateY(-50%);
+}
+:root .file-list-heading .list-column-resizer:focus-visible { outline: none; }

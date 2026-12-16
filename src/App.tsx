@@ -1,3 +1,5 @@
+import { FavoriteIcon, AttentionIcon } from "./file-action-icons";
+import { TitlebarSearch, type SearchPanel } from "./TitlebarSearch";
 import { FacingPages } from "./facing-pages/FacingPages";
 import { projectItem } from "./facing-pages/pairing";
 import { BookOpen, Share2 } from "lucide-react";
@@ -5,7 +7,7 @@ import { VisualSearch } from "./VisualSearch";
 import { useMemoryHistory, ViewHistoryNotice } from "./ViewingHistory";
 import { useCloseChoice } from "./DesktopControls";
 import { flushReadingStates } from "./ReadingState";
-import { FilterDetails, hasFilterConditions } from "./FilterDetails";
+import { ActiveFilters, FilterDetails, hasFilterConditions } from "./FilterDetails";
 import { applyAppearance } from "./appearance";
 import { useLanguage } from "./i18n";
 import { t as ui, tf, msg, type UiCopy } from "./i18n";
@@ -51,8 +53,6 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
-  Search,
-  Sparkles,
   Plus,
   ChevronDown,
   FolderOpen,
@@ -69,7 +69,6 @@ import {
   List,
   PanelLeftClose,
   PanelLeftOpen,
-  SlidersHorizontal,
   X,
   Undo2,
   RefreshCw,
@@ -136,7 +135,7 @@ const scopes = [
   {
     id: "starred",
     name: "我的收藏",
-    icon: Star,
+    icon: FavoriteIcon,
   },
   {
     id: "recent",
@@ -146,7 +145,7 @@ const scopes = [
   {
     id: "unavailable",
     name: "需要关注",
-    icon: Unplug,
+    icon: AttentionIcon,
   },
 ];
 type Confirmation = {
@@ -185,61 +184,31 @@ export default function App() {
   const [query, setQuery] = useState<Query>(defaultQuery);
   const queryRef = useRef(query);
   queryRef.current = query;
-  const [search, setSearch] = useState("");
+  const [searchPanel, setSearchPanel] = useState<SearchPanel>(null);
   const [naturalFilterText, setNaturalFilterText] = useState("");
   const [naturalPreview, setNaturalPreview] = useState(false);
   const [semanticReady, setSemanticReady] = useState(false);
-  const [semanticOn, setSemanticOn] = useState(false);
-  const searchEpoch = useRef(0);
   useEffect(() => {
     let alive = true;
     void api<{ config: { enabled: boolean }; ready: number }>("semantic.status")
-      .then(s => { if (alive) { const ready = s.config.enabled && s.ready > 0; setSemanticReady(ready); if (!ready) setSemanticOn(false); } })
-      .catch(() => { if (alive) { setSemanticReady(false); setSemanticOn(false); } });
+      .then(s => { if (alive) { const ready = s.config.enabled && s.ready > 0; setSemanticReady(ready); } })
+      .catch(() => { if (alive) { setSemanticReady(false); } });
     return () => { alive = false; };
   }, [settingsOpen, boot?.semanticEnabled]);
-  async function submitSearch() {
-    const epoch = ++searchEpoch.current;
-    try {
-      if (semanticOn && semanticReady && search.trim()) {
-        const text = search;
-        const r = await api<{ query: Query; searchWarning?: string }>("search.execute", { query: { ...queryRef.current, text, searchMode: "unified", semanticSession: "", offset: 0, sort: "relevance" }, retrieval: "supplement" });
-        if (epoch !== searchEpoch.current || searchRef.current?.value !== text) return;
-        setQuery(r.query); if (r.searchWarning) tell(r.searchWarning);
-      } else setQuery(q => ({ ...q, text: search, offset: 0 }));
-    } catch (e) { tell(message(e), true); }
-  }
   const [facing, setFacing] = useState(false);
   const facingButton = useRef<HTMLButtonElement>(null);
   const closeFacing = () => {
     setFacing(false);
     requestAnimationFrame(() => facingButton.current?.focus({ preventScroll: true }));
   };
-  const [searchExpanded, setSearchExpanded] = useState(false);
-  const [searchClosing, setSearchClosing] = useState(false);
-  const composing = useRef(false);
+  const [toolbarMinimum, setToolbarMinimum] = useState(440);
   const searchRef = useRef<HTMLInputElement>(null);
-  const searchButton = useRef<HTMLButtonElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
   const openSearch = useCallback(() => {
-    setFacing(false);
-    setWorkspacePage("files");
-    setSearchClosing(false);
-    setSearchExpanded(true);
-    requestAnimationFrame(() => {
-      searchRef.current?.focus();
-      searchRef.current?.select();
-    });
+    searchRef.current?.focus();
+    searchRef.current?.select();
+    setSearchPanel("suggest");
   }, []);
-  const closeSearch = useCallback(() => {
-    setSearchExpanded(false);
-    setSearchClosing(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-    requestAnimationFrame(() => searchButton.current?.focus());
-  }, []);
-  const toggleSearch = () => {
-    if (workspacePage === "files" && searchExpanded) closeSearch();
-    else openSearch();
-  };
   const [results, setResults] = useState<Results>({
     files: [],
     total: 0,
@@ -284,20 +253,19 @@ export default function App() {
   const settingsWrites = useRef<Promise<void>>(Promise.resolve());
   const [addMenu, setAddMenu] = useState(false);
   const [recursive, setRecursive] = useState(true);
-  const [filterVisibility, setFilterVisibility] = useState<"closed" | "open" | "fading">("closed");
-  const filters = filterVisibility === "open";
-  const filterFading = filterVisibility === "fading";
+  const filters = searchPanel === "filters";
+  const filterFading = searchPanel === "fading";
   const closeFilters = () => {
-    setFilterVisibility("closed");
+    setSearchPanel(null);
     setNaturalPreview(false);
     filterButton.current?.focus();
   };
   const showFileOverFilters = () => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setNaturalPreview(false);
-      setFilterVisibility("closed");
+      setSearchPanel(null);
     } else {
-      setFilterVisibility("fading");
+      setSearchPanel("fading");
     }
   };
   const [modal, setModal] = useState("");
@@ -344,6 +312,8 @@ export default function App() {
   const view = views[query.scope] || "grid";
   const inspectorVisible = selectedFiles.length > 0;
   const lastInspected = useRef<LocalFile[]>([]);
+  const annotationSequence = useRef<LocalFile[]>([]);
+  if (single && results.files.some(file => file.id === single.id)) annotationSequence.current = results.files;
   if (selectedFiles.length) lastInspected.current = selectedFiles;
   const inspectorFiles = selectedFiles.length
     ? selectedFiles
@@ -497,6 +467,31 @@ export default function App() {
     clearTimeout(noteTimer.current);
     await drafts.current?.flushAll();
   }, []);
+  const [selectionAttention, setSelectionAttention] = useState<Record<string, boolean>>({});
+  const [attentionLoading, setAttentionLoading] = useState(false);
+  const attentionKey = selectedFiles.map(file => file.id).join(":");
+  useEffect(() => {
+    let alive = true;
+    setAttentionLoading(true);
+    setSelectionAttention({});
+    void Promise.all(selectedFiles.map(async file => {
+      const state = await api<{ attention: boolean }>("annotation.get", {id:file.id});
+      return [file.id, state.attention] as const;
+    })).then(entries => { if (alive) setSelectionAttention(Object.fromEntries(entries)); })
+      .catch(error => { if (alive) tell(message(error), true); })
+      .finally(() => { if (alive) setAttentionLoading(false); });
+    return () => { alive = false; };
+  }, [attentionKey, boot, tell]);
+  const allNeedAttention = selectedFiles.length > 0 && selectedFiles.every(file => selectionAttention[file.id] === true);
+  const attentionReady = selectedFiles.length > 0 && selectedFiles.every(file => file.id in selectionAttention);
+  const toggleSelectionAttention = () => run(async () => {
+    await flush();
+    const states = await Promise.all(selectedFiles.map(async file => ({id:file.id,...await api<{version:number;attention:boolean}>("annotation.get", {id:file.id})})));
+    const attention = !states.every(state => state.attention);
+    try {
+      for (const state of states) await api("annotation.put", {id:state.id,expectedVersion:state.version,attention});
+    } finally { await refresh(); }
+  });
   const startImport = useCallback(async (paths: string[]) => {
     if (!paths.length) return;
     setAddMenu(false);
@@ -558,23 +553,6 @@ export default function App() {
       alive = false;
     };
   }, []);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!composing.current)
-        setQuery((q) =>
-          q.text === search
-            ? q
-            : {
-                ...q,
-                text: search,
-                ...(q.semanticSession
-                  ? { searchMode: "unified" as const, semanticSession: "" }
-                  : {}),
-              },
-        );
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [search]);
   useEffect(() => {
     const preserve = preserveQuerySelection.current;
     preserveQuerySelection.current = false;
@@ -1122,7 +1100,6 @@ export default function App() {
       drafts.current?.clear();
       clearPreviews();
       setSelected([]);
-      setSearch("");
       setQuery(defaultQuery());
       const b = await reload();
       setViews(b.settings.views || {});
@@ -1222,7 +1199,6 @@ export default function App() {
       }
     });
   const resetFilters = () => {
-    setSearch("");
     setQuery((q) => ({ ...defaultQuery(), scope: q.scope }));
   };
   const selectSidebarTag = (id: string) => {
@@ -1266,30 +1242,23 @@ export default function App() {
       if (
         e.isComposing ||
         confirm ||
-        modal ||
+        (modal && modal !== "tags") ||
         quick ||
         exportTag ||
         transferMode
       )
         return;
-      if (
-        workspacePage !== "files" &&
-        !((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f")
-      )
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        if (!e.repeat) openSearch();
         return;
+      }
+      if (workspacePage !== "files" || modal) return;
       if (facing) {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-          e.preventDefault();
-          openSearch();
-        } else if (e.key === "Escape" && !typing) closeFacing();
+        if (e.key === "Escape" && !typing) closeFacing();
         return;
       }
       const inFiles = !!target.closest(".file-area");
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        if (!e.repeat) toggleSearch();
-        return;
-      }
       if (typing) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -1308,7 +1277,7 @@ export default function App() {
       if (e.key === "Escape") {
         setSelected([]);
         setAddMenu(false);
-        setFilterVisibility("closed");
+        setSearchPanel(null);
         setNaturalPreview(false);
       }
       if (target.closest(".calendar-controls, .calendar-month, .calendar-more")) return;
@@ -1326,7 +1295,7 @@ export default function App() {
   }, [
     workspacePage,
     facing,
-    searchExpanded,
+    openSearch,
     boot,
     busy,
     results,
@@ -1465,14 +1434,20 @@ export default function App() {
                 }, ui("标签已接受并加入浮窗"))
               }
               onConfigureAI={() => openSettings("ai")}
+              onRefresh={refresh}
+              onNotice={(text, error) => tell(text, error)}
+              onFavorite={() => run(() => updateFiles("files.favorite", { value: !single?.favorite }))}
+              onFollow={() => { const tag = single?.tags.find(t => t.name === "关注"); run(() => tag ? addTag(tag, false) : createAndTag("关注")); }}
+              onProject={() => void flush().then(() => setWorkspacePage("projects")).catch(e => tell(message(e), true))}
+              previousAvailable={!!single && annotationSequence.current.findIndex(f => f.id === single.id) > 0}
+              nextAvailable={!!single && annotationSequence.current.findIndex(f => f.id === single.id) >= 0 && annotationSequence.current.findIndex(f => f.id === single.id) < annotationSequence.current.length - 1}
+              onNavigate={(direction) => { if (!single) return; const index = annotationSequence.current.findIndex(f => f.id === single.id); const next = index >= 0 ? annotationSequence.current[index + direction] : undefined; if (next) void flush().then(() => { setRetainedDetail(next); setSelected([next.id]); if (projectsOpen) setProjectDetailId(next.id); }).catch(e => tell(message(e), true)); }}
               busy={busy}
             />
   );
-  const toolbarMinimum = Math.ceil(400 * Math.max(1, (boot.settings.uiFontSize ?? 13) / 13))
-    + (boot.settings.visualSearchEnabled !== false ? 40 : 0)
-    + (view === "grid" && boot.settings.showColumnControls === true ? 60 : 0);
   const inspectorPane = (
           <InspectorPane
+            allowOverlay={!projectsOpen}
             minimumContentWidth={projectsOpen ? 440 : toolbarMinimum}
             open={(!projectsOpen && filters) || (inspectorVisible && (!projectsOpen || selected.includes(projectDetailId ?? "")))}
             width={detailWidth}
@@ -1486,11 +1461,11 @@ export default function App() {
                 aria-hidden={filterFading || undefined} inert={filterFading}
                 onAnimationEnd={(event) => {
                   if (event.target !== event.currentTarget || event.animationName !== "filter-details-exit") return;
-                  setFilterVisibility((current) => current === "fading" ? "closed" : current);
+                  setSearchPanel((current) => current === "fading" ? null : current);
                   setNaturalPreview(false);
                 }}
                 onKeyDown={(event) => {
-                  if (event.key !== "Escape") return;
+                  if (event.nativeEvent.isComposing || event.key !== "Escape") return;
                   event.stopPropagation();
                   if (naturalPreview) setNaturalPreview(false);
                   else closeFilters();
@@ -1507,12 +1482,11 @@ export default function App() {
                 {naturalPreview ? (
                   <SemanticSearch
                     embedded mode="filters" initialText={naturalFilterText}
-                    query={{ ...query, text: search }}
+                    query={query}
                     onClose={() => setNaturalPreview(false)}
                     onConfigure={() => openSettings("search")}
                     onApply={(next) => {
                       setNaturalFilterText("");
-                      setSearch(next.text);
                       setQuery(next);
                     }}
                   />
@@ -1540,17 +1514,14 @@ export default function App() {
                     savedFilters={
                       <CollectionsBar
                         collections={boot.settings.savedCollections ?? []}
-                        query={{ ...query, text: search }}
+                        query={query}
                         tags={boot.tags}
                         canSave={
-                          (hasFilterConditions(query) || !!search.trim()) &&
+                          (hasFilterConditions(query) || !!query.text.trim()) &&
                           query.searchMode !== "semantic" &&
                           !query.semanticSession
                         }
                         onApply={(q) => {
-                          setSearch(q.text);
-                          setSearchClosing(false);
-                          setSearchExpanded(!!q.text);
                           setQuery({
                             ...q,
                             searchMode: "unified",
@@ -1590,7 +1561,7 @@ export default function App() {
   return (
     <div
       className={`app-shell ${sidebarCollapsed ? "sidebar-is-collapsed" : ""} ${sidebarResizing ? "sidebar-is-resizing" : ""} ${view === "grid" ? "gallery-mode" : ""}`}
-      style={{ "--sidebar-width": `${sidebarSize}px` } as CSSProperties}
+      style={{ "--sidebar-width": `${sidebarSize}px`, "--files-minimum": `${toolbarMinimum}px` } as CSSProperties}
       data-busy={busy}
     >
       {closeDialog}
@@ -1674,6 +1645,30 @@ export default function App() {
             <span /> {ui("本地资料库")}
           </span>
         </div>
+        <TitlebarSearch
+          inputRef={searchRef}
+          filterRef={filterButton}
+          panel={searchPanel}
+          setPanel={setSearchPanel}
+          query={query}
+          results={results}
+          loading={loading}
+          semanticReady={semanticReady}
+          library={boot.dataPath}
+          inFiles={workspacePage === "files" && modal !== "tags" && !facing}
+          onQuery={setQuery}
+          onReturn={() => {
+            setModal("");
+            setFacing(false);
+            setWorkspacePage("files");
+          }}
+          onPreview={setQuick}
+          onConfigure={() => openSettings("search")}
+          onFilter={() => {
+            setNaturalPreview(false);
+            setSearchPanel(filters ? null : "filters");
+          }}
+        />
         <WindowControls onError={(text) => tell(text, true)} />
       </header>
       <aside
@@ -1722,7 +1717,6 @@ export default function App() {
                 onClick={() => {
                   void flush().catch((e) => tell(message(e), true));
                   setWorkspacePage("files");
-                  setSearch("");
                   setFacing(false);
                   setQuery({ ...defaultQuery(), scope: s.id });
                 }}
@@ -1824,7 +1818,7 @@ export default function App() {
                   { name: ui("标签"), label: ui("普通标签"), folder: false },
                 ].map((group) => {
                   const tags = boot.tags.filter(
-                    (t) => (t.createdBy === "folder") === group.folder,
+                    (t) => group.folder ? t.createdBy === "folder" || !!t.captureSource : t.createdBy !== "folder",
                   );
                   return (
                     tags.length > 0 && (
@@ -2208,7 +2202,7 @@ export default function App() {
             renderPreview={(id) => {
               const file = facingData.files.get(id);
               if (!file) return null;
-              return <div className="fp-reader"><ContentReader key={file.id} file={file} editable={false} onSaved={() => {}} /></div>;
+              return <div className="fp-reader"><ContentReader facingPage key={file.id} file={file} editable={false} onSaved={() => {}} /></div>;
             }}
             onPreview={(id) => {
               const file = facingData.files.get(id);
@@ -2222,369 +2216,224 @@ export default function App() {
           inert={facing}
           hidden={workspacePage !== "files"}
         >
-          <WorkspaceFileColumn minimumWidth={toolbarMinimum}>
-            <section className="page-heading">
-              <div className="page-title-group">
-                <h1>{ui(currentScope.name)}</h1>
-                  <span className="result-count" role="status" aria-live="polite">
-                    <span className="result-count-indicator" aria-hidden="true">
-                      <span className="tiny-dot" />
-                      <LoaderCircle
-                        size={13}
-                        className={`spin ${loading ? "is-loading" : ""}`}
+          <WorkspaceFileColumn onMinimumChange={setToolbarMinimum}>
+            <div className="files-toolbar">
+              <section className="page-heading">
+                <div className="page-title-group">
+                  <h1 title={ui(currentScope.name)}>{ui(currentScope.name)}</h1>
+                    <span className="result-count" role="status" aria-live="polite">
+                      <span className="result-count-indicator" aria-hidden="true">
+                        <span className="tiny-dot" />
+                        <LoaderCircle
+                          size={13}
+                          className={`spin ${loading ? "is-loading" : ""}`}
+                        />
+                      </span>
+                      <span>
+                        {tf("{0} 份资料", results.total)}
+                      </span>
+                    </span>
+                </div>
+                <div className="add-wrapper">
+                  <button
+                    className="button primary add-button"
+                    aria-label={ui("加入文件")}
+                    data-tooltip={ui("加入文件")}
+                    onClick={() => setAddMenu((x) => !x)}
+                    disabled={busy || (!!job && !job.done)}
+                  >
+                    <Plus size={17} />
+                    {ui("加入文件")}
+                    <ChevronDown size={14} />
+                  </button>
+                  {addMenu && (
+                    <>
+                      <div
+                        className="menu-dismiss"
+                        onClick={() => setAddMenu(false)}
                       />
-                    </span>
-                    {query.text &&
-                      results.localSearch?.contentEnabled === false && (
-                        <span className="local-search-status">
-                          {ui("正文索引未开启，仅搜索文件信息")}
-                        </span>
-                      )}
-                    {query.searchScope && query.searchScope !== "all" && (
-                      <span className="local-search-status">
-                        {query.searchScope === "name"
-                          ? ui("仅文件名")
-                          : ui("仅正文")}
-                      </span>
-                    )}
-                    {query.semanticSession && (
-                      <span className="local-search-status">
-                        {ui("已含语义搜索结果")}
-                      </span>
-                    )}
-                    <span>
-                      {tf("{0} 份资料", results.total)}
-                    </span>
-                  </span>
-                <div className={`heading-search tokenized-search ${searchExpanded || searchClosing ? "is-open" : "is-collapsed"} ${searchClosing ? "is-closing" : ""}`}>
-                  {(searchExpanded || searchClosing) && (
-                  <div className="search-box unified-search-box" id="workspace-search"
-                    aria-hidden={searchClosing || undefined} inert={searchClosing}
-                    onAnimationEnd={(event) => {
-                      if (event.target === event.currentTarget && event.animationName === "workspace-search-exit")
-                        setSearchClosing(false);
-                    }}>
-                    <Search size={17} className="search-leading-icon" />
+                      <div className="add-menu">
+                        <button onClick={() => chooseImport()}>
+                          <FilePlus2 size={16} />
+                          {ui("选择文件")}
+                        </button>
+                        <button onClick={() => chooseImport(true)}>
+                          <FolderInput size={16} />
+                          {ui("选择文件夹")}
+                        </button>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={recursive}
+                            onChange={(e) => setRecursive(e.target.checked)}
+                          />
+                          {ui("包含子文件夹")}
+                        </label>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
+              <div className="library-tools">
+                {boot.settings.visualSearchEnabled !== false && <VisualSearch query={query} onPreview={setQuick} />}
+                <div className="content-meta">
+                  {view === "grid" && boot.settings.showColumnControls === true && (
+                    <div
+                      className="gallery-controls"
+                      role="group"
+                      aria-label={ui("图片列数")}
+                    >
                       <input
-                        ref={searchRef}
-                        aria-label={ui("搜索文件")}
-                        value={search}
-                        onCompositionStart={() => {
-                          composing.current = true;
-                        }}
-                        onCompositionEnd={(e) => {
-                          composing.current = false;
-                          const text = e.currentTarget.value;
-                          setSearch(text);
+                        type="range"
+                        aria-label={ui("瀑布流列数")}
+                        aria-valuetext={tf("{0} 列", visibleColumns)}
+                        min={2}
+                        max={columnCapacity}
+                        step={1}
+                        value={visibleColumns}
+                        onChange={(event) =>
+                          changeColumns(Number(event.target.value))
+                        }
+                      />
+                      <output aria-live="polite">
+                        {visibleColumns} {ui("列")}
+                      </output>
+                    </div>
+                  )}
+                  <div className="file-tools">
+                    <div className="sort-control">
+                      <ArrowDownUp size={13} />
+                      <button
+                        className="sort-direction"
+                        aria-label={ui("切换排序方向")}
+                        data-tooltip={ui("切换排序方向")}
+                        hidden={query.searchMode === "semantic" || query.sort === "relevance"}
+                        disabled={query.searchMode === "semantic" || query.sort === "relevance"}
+                        onClick={() =>
                           setQuery((q) => ({
                             ...q,
-                            text,
-                            ...(q.semanticSession
-                              ? {
-                                  searchMode: "unified" as const,
-                                  semanticSession: "",
-                                }
-                              : {}),
-                          }));
-                        }}
-                        onChange={(e) => {
-                          const text = e.target.value;
-                          searchEpoch.current++;
-                          setSearch(text);
-                          if (queryRef.current.semanticSession)
-                            setQuery((q) => ({
-                              ...q,
-                              text,
-                              searchMode: "unified",
-                              semanticSession: "",
-                              offset: 0,
-                            }));
-                          // Empty input must clear the query immediately, before the typing debounce.
-                          if (!text.trim() && !composing.current)
-                            setQuery((q) => ({
-                              ...q,
-                              text,
-                              ...(q.semanticSession
-                                ? {
-                                    searchMode: "unified" as const,
-                                    semanticSession: "",
-                                  }
-                                : {}),
-                            }));
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.nativeEvent.isComposing) return;
-                          if (e.key === "Enter") { e.preventDefault(); void submitSearch(); return; }
-                          if (
-                            e.key === "Escape" &&
-                            !e.nativeEvent.isComposing
-                          ) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            closeSearch();
-                          }
-                        }}
-                        maxLength={256}
-                        placeholder={ui("搜索名称、标签、备注或文件正文…")}
+                            direction: q.direction === "asc" ? "desc" : "asc",
+                          }))
+                        }
+                      >
+                        <span>
+                          {query.searchMode === "semantic" || query.sort === "relevance"
+                            ? ui("相关度") : query.direction === "asc" ? ui("升序") : ui("降序")}
+                        </span>
+                        {query.direction === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+                      </button>
+                      <GlideSelect
+                        ariaLabel={ui("文件排序")}
+                        value={query.sort}
+                        disabled={query.searchMode === "semantic"}
+                        onChange={(value) =>
+                          setQuery((q) => ({ ...q, sort: value }))
+                        }
+                        options={
+                          query.searchMode === "semantic"
+                            ? [{ value: "relevance", label: ui("语义相关度") }]
+                            : [
+                                { value: "relevance", label: ui("相关度") },
+                                { value: "added", label: ui("加入时间") },
+                                { value: "modified", label: ui("修改时间") },
+                                { value: "name", label: ui("名称") },
+                                { value: "size", label: ui("文件大小") },
+                              ]
+                        }
                       />
-                      {search && (
-                        <button
-                          className="icon-button"
-                          aria-label={ui("清空搜索")}
-                          onClick={() => {
-                            setSearch("");
-                            setQuery((q) => ({
-                              ...q,
-                              text: "",
-                              ...(q.semanticSession
-                                ? {
-                                    searchMode: "unified" as const,
-                                    semanticSession: "",
-                                  }
-                                : {}),
-                            }));
-                            setResults((r) => ({
-                              ...r,
-                              files: r.files.map((f) =>
-                                f.contentMatch
-                                  ? { ...f, contentMatch: undefined }
-                                  : f,
-                              ),
-                            }));
-                            searchRef.current?.focus();
-                          }}
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
 
-                    {semanticReady && <button className="search-semantic-toggle" aria-label={ui("语义搜索")} aria-pressed={semanticOn} onClick={() => { setSemanticOn(v => !v); setQuery(q => ({ ...q, semanticSession: "", searchMode: "unified" })); }}><Sparkles size={14} /><span>{ui("语义搜索")}</span></button>}
-                  </div>
-                  )}
-                  <button
-                    ref={searchButton}
-                    type="button"
-                    className={`icon-button search-toggle ${search.trim() ? "has-query" : ""}`}
-                    aria-label={ui(searchExpanded ? "收起搜索栏" : "展开搜索栏")}
-                    data-tooltip={ui(searchExpanded ? "收起搜索栏" : "展开搜索栏")}
-                    data-tooltip-shortcut="Ctrl+F"
-                    aria-keyshortcuts="Control+F"
-                    aria-expanded={searchExpanded}
-                    aria-controls={searchExpanded ? "workspace-search" : undefined}
-                    onClick={toggleSearch}
-                  >
-                    {searchExpanded ? <X size={16} /> : <Search size={17} />}
-                  </button>
-
-                </div>
-              </div>
-              <div className="add-wrapper">
-                <button
-                  className="button primary add-button"
-                  aria-label={ui("加入文件")}
-                  data-tooltip={ui("加入文件")}
-                  onClick={() => setAddMenu((x) => !x)}
-                  disabled={busy || (!!job && !job.done)}
-                >
-                  <Plus size={17} />
-                  {ui("加入文件")}
-                  <ChevronDown size={14} />
-                </button>
-                {addMenu && (
-                  <>
-                    <div
-                      className="menu-dismiss"
-                      onClick={() => setAddMenu(false)}
-                    />
-                    <div className="add-menu">
-                      <button onClick={() => chooseImport()}>
-                        <FilePlus2 size={16} />
-                        {ui("选择文件")}
-                      </button>
-                      <button onClick={() => chooseImport(true)}>
-                        <FolderInput size={16} />
-                        {ui("选择文件夹")}
-                      </button>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={recursive}
-                          onChange={(e) => setRecursive(e.target.checked)}
-                        />
-                        {ui("包含子文件夹")}
-                      </label>
                     </div>
-                  </>
-                )}
-              </div>
-            </section>
-            <div className="library-tools">
-              {boot.settings.visualSearchEnabled !== false && <VisualSearch query={query} onPreview={setQuick} />}
-              <div className="content-meta">
-                  <button
-                    ref={filterButton}
-                    type="button"
-                    className={`icon-button filter-button ${hasFilterConditions(query) ? "engaged" : ""}`}
-                    aria-label={ui("筛选")}
-                    data-tooltip={ui("筛选")}
-                    aria-expanded={filters}
-                    aria-controls={filters ? "workspace-filters" : undefined}
-                    onClick={filters ? closeFilters : () => {
-                      setNaturalPreview(false);
-                      setFilterVisibility("open");
-                    }}
-                  >
-                    <SlidersHorizontal size={16} />
-                  </button>
-                {view === "grid" && boot.settings.showColumnControls === true && (
-                  <div
-                    className="gallery-controls"
-                    role="group"
-                    aria-label={ui("图片列数")}
-                  >
-                    <input
-                      type="range"
-                      aria-label={ui("瀑布流列数")}
-                      aria-valuetext={tf("{0} 列", visibleColumns)}
-                      min={2}
-                      max={columnCapacity}
-                      step={1}
-                      value={visibleColumns}
-                      onChange={(event) =>
-                        changeColumns(Number(event.target.value))
-                      }
-                    />
-                    <output aria-live="polite">
-                      {visibleColumns} {ui("列")}
-                    </output>
-                  </div>
-                )}
-                <div className="file-tools">
-                  <div className="sort-control">
-                    <ArrowDownUp size={13} />
-                    <GlideSelect
-                      ariaLabel={ui("文件排序")}
-                      value={query.sort}
-                      disabled={query.searchMode === "semantic"}
-                      onChange={(value) =>
-                        setQuery((q) => ({ ...q, sort: value }))
-                      }
-                      options={
-                        query.searchMode === "semantic"
-                          ? [{ value: "relevance", label: ui("语义相关度") }]
-                          : [
-                              { value: "relevance", label: ui("相关度") },
-                              { value: "added", label: ui("加入时间") },
-                              { value: "modified", label: ui("修改时间") },
-                              { value: "name", label: ui("名称") },
-                              { value: "size", label: ui("文件大小") },
-                            ]
-                      }
-                    />
-                    <button
-                      className="sort-direction"
-                      aria-label={ui("切换排序方向")}
-                      data-tooltip={ui("切换排序方向")}
-                      hidden={query.searchMode === "semantic" || query.sort === "relevance"}
-                      disabled={query.searchMode === "semantic" || query.sort === "relevance"}
-                      onClick={() =>
-                        setQuery((q) => ({
-                          ...q,
-                          direction: q.direction === "asc" ? "desc" : "asc",
-                        }))
-                      }
-                    >
-                      <span>
-                        {query.searchMode === "semantic" || query.sort === "relevance"
-                          ? ui("相关度") : query.direction === "asc" ? ui("升序") : ui("降序")}
-                      </span>
-                      {query.direction === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
-                    </button>
-                  </div>
-                  <div className="layout-actions">
-                    <div
-                      className="view-controls"
-                      data-view={view}
-                      role="group"
-                      aria-label={ui("文件布局")}
-                    >
-                      <WarmTooltip text={ui("瀑布流视图")}>
+                    <div className="layout-actions">
+                      <div
+                        className="view-controls"
+                        data-view={view}
+                        role="group"
+                        aria-label={ui("文件布局")}
+                      >
+                        <WarmTooltip text={ui("瀑布流视图")}>
+                          <button
+                            className="icon-button"
+                            aria-label={ui("瀑布流视图")}
+                            aria-pressed={view === "grid"}
+                            onClick={() => {
+                              const v = { ...views, [query.scope]: "grid" };
+                              setViews(v);
+                              setSetting("views", v);
+                            }}
+                          >
+                            <LayoutGrid size={17} />
+                          </button>
+                        </WarmTooltip>
+                        <WarmTooltip text={ui("列表视图")}>
+                          <button
+                            className="icon-button"
+                            aria-label={ui("列表视图")}
+                            aria-pressed={view === "list"}
+                            onClick={() => {
+                              const v = { ...views, [query.scope]: "list" };
+                              setViews(v);
+                              setSetting("views", v);
+                            }}
+                          >
+                            <List size={18} />
+                          </button>
+                        </WarmTooltip>
                         <button
                           className="icon-button"
-                          aria-label={ui("瀑布流视图")}
-                          aria-pressed={view === "grid"}
+                          aria-label={ui("图谱视图")}
+                          data-tooltip={ui("图谱视图")}
+                          aria-pressed={view === "graph"}
                           onClick={() => {
-                            const v = { ...views, [query.scope]: "grid" };
-                            setViews(v);
-                            setSetting("views", v);
+                            const next = { ...views, [query.scope]: "graph" };
+                            setViews(next);
+                            setSetting("views", next);
                           }}
                         >
-                          <LayoutGrid size={17} />
+                          <Share2 size={18} />
                         </button>
-                      </WarmTooltip>
-                      <WarmTooltip text={ui("列表视图")}>
                         <button
                           className="icon-button"
-                          aria-label={ui("列表视图")}
-                          aria-pressed={view === "list"}
+                          aria-label={ui("看板视图")}
+                          data-tooltip={ui("看板视图")}
+                          aria-pressed={view === "board"}
                           onClick={() => {
-                            const v = { ...views, [query.scope]: "list" };
-                            setViews(v);
-                            setSetting("views", v);
+                            const next = { ...views, [query.scope]: "board" };
+                            setViews(next);
+                            setSetting("views", next);
                           }}
                         >
-                          <List size={18} />
+                          <Columns3 size={17} />
                         </button>
-                      </WarmTooltip>
-                      <button
-                        className="icon-button"
-                        aria-label={ui("图谱视图")}
-                        data-tooltip={ui("图谱视图")}
-                        aria-pressed={view === "graph"}
-                        onClick={() => {
-                          const next = { ...views, [query.scope]: "graph" };
-                          setViews(next);
-                          setSetting("views", next);
-                        }}
-                      >
-                        <Share2 size={18} />
-                      </button>
-                      <button
-                        className="icon-button"
-                        aria-label={ui("看板视图")}
-                        data-tooltip={ui("看板视图")}
-                        aria-pressed={view === "board"}
-                        onClick={() => {
-                          const next = { ...views, [query.scope]: "board" };
-                          setViews(next);
-                          setSetting("views", next);
-                        }}
-                      >
-                        <Columns3 size={17} />
-                      </button>
-                      <button
-                        className="icon-button"
-                        aria-label={ui("资料日历")}
-                        data-tooltip={ui("资料日历")}
-                        aria-pressed={view === "calendar"}
-                        onClick={() => {
-                          const next = { ...views, [query.scope]: "calendar" };
-                          setViews(next);
-                          setSetting("views", next);
-                        }}
-                      >
-                        <CalendarDays size={17} />
+                        <button
+                          className="icon-button"
+                          aria-label={ui("资料日历")}
+                          data-tooltip={ui("资料日历")}
+                          aria-pressed={view === "calendar"}
+                          onClick={() => {
+                            const next = { ...views, [query.scope]: "calendar" };
+                            setViews(next);
+                            setSetting("views", next);
+                          }}
+                        >
+                          <CalendarDays size={17} />
+                        </button>
+                      </div>
+                      <button type="button" className="facing-entry" ref={facingButton}
+                        aria-label={ui("对页")} data-tooltip={ui("按共同标签翻阅对页")}
+                        onClick={() => setFacing(true)}>
+                        <BookOpen size={16} /><span>{ui("对页")}</span>
                       </button>
                     </div>
-                    <button type="button" className="facing-entry" ref={facingButton}
-                      aria-label={ui("对页")} data-tooltip={ui("按共同标签翻阅对页")}
-                      onClick={() => setFacing(true)}>
-                      <BookOpen size={16} /><span>{ui("对页")}</span>
-                    </button>
                   </div>
                 </div>
               </div>
             </div>
+            {hasFilterConditions(query) && (
+              <ActiveFilters query={query} tags={boot.tags} onOpen={() => {
+                setNaturalPreview(false);
+                setSearchPanel("filters");
+              }} />
+            )}
             {query.dateBasis === "viewed" && results.viewHistory && (
               <ViewHistoryNotice history={results.viewHistory} />
             )}
@@ -2618,7 +2467,7 @@ export default function App() {
                   query.searchMode === "content" ||
                   query.searchMode === "unified" ||
                   query.searchMode === "semantic"
-                    ? search
+                    ? query.text
                     : ""
                 }
                 total={results.total}
@@ -2698,6 +2547,15 @@ export default function App() {
                             : "none"
                         }
                       />
+                    </button>
+                  </WarmTooltip>
+                  <WarmTooltip text={allNeedAttention ? ui("取消需要关注") : ui("需要关注")}>
+                    <button className="icon-button"
+                      aria-label={allNeedAttention ? ui("取消需要关注") : ui("需要关注")}
+                      aria-pressed={allNeedAttention}
+                      disabled={busy || attentionLoading || !attentionReady}
+                      onClick={toggleSelectionAttention}>
+                      <AttentionIcon size={16}/>
                     </button>
                   </WarmTooltip>
                   <WarmTooltip text={ui("导出资料包")}>
@@ -2847,14 +2705,11 @@ export default function App() {
       )}
       {modal === "semantic" && (
         <SemanticSearch
-          query={{ ...query, text: search }}
+          query={query}
           onClose={() => setModal("")}
           onConfigure={() => openSettings("search")}
           onApply={(next) => {
-            setSearch(next.text);
             setQuery(next);
-            setSearchClosing(false);
-            setSearchExpanded(!!next.text);
           }}
         />
       )}

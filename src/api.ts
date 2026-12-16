@@ -8,6 +8,7 @@ import type {
 } from "./search/anchors";
 export type { ContentLocation } from "./search/anchors";
 export interface Tag {
+  captureSource?: boolean;
   id: string;
   name: string;
   aliases?: string[];

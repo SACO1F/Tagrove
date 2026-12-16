@@ -134,14 +134,14 @@ export function GlobalTooltips() {
   useLayoutEffect(() => {
     if (!tip || !panel.current) return;
     const a = tip.anchor.getBoundingClientRect(),
-      p = panel.current.getBoundingClientRect();
+      p = { width: panel.current.offsetWidth, height: panel.current.offsetHeight };
     setPosition({
       left: Math.max(
         8,
         Math.min(a.left + (a.width - p.width) / 2, innerWidth - p.width - 8),
       ),
       top:
-        (tip.preferAbove && a.top - p.height - 9 >= 8) ||
+        tip.preferAbove ||
         a.bottom + 9 + p.height > innerHeight - 8
           ? Math.max(8, a.top - p.height - 9)
           : a.bottom + 9,

@@ -1,5 +1,6 @@
 import {
   Fragment,
+  type ReactNode,
   useEffect,
   useId,
   useLayoutEffect,
@@ -17,12 +18,14 @@ export function GlideSelect({
   onChange,
   ariaLabel,
   disabled = false,
+  children,
 }: {
   value: string;
   options: { value: string; label: string; group?: string }[];
   onChange: (value: string) => void;
   ariaLabel: string;
   disabled?: boolean;
+  children?: ReactNode;
 }) {
   const offsets: number[] = [];
   let menuHeight = 0;
@@ -58,29 +61,7 @@ export function GlideSelect({
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setClosing(false), 120);
   }
-  function show() {
-    if (disabled || !options.length) return;
-    clearTimeout(timer.current);
-    setClosing(false);
-    setActive(selected);
-    setOpen(true);
-  }
-  function pick(index: number) {
-    if (options[index] && options[index].value !== value)
-      onChange(options[index].value);
-    close();
-    trigger.current?.focus();
-  }
-  useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => {
-    if (disabled) {
-      setOpen(false);
-      setClosing(false);
-    }
-  }, [disabled]);
-  useLayoutEffect(() => {
-    if (!mounted) return;
-    const place = () => {
+  function place() {
       const r = trigger.current?.getBoundingClientRect();
       if (!r) return;
       const width = Math.min(Math.max(176, r.width), innerWidth - 16);
@@ -98,7 +79,31 @@ export function GlideSelect({
         height,
         above,
       });
-    };
+  }
+  function show() {
+    if (disabled || !options.length) return;
+    clearTimeout(timer.current);
+    setClosing(false);
+    setActive(selected);
+    place();
+    setOpen(true);
+  }
+  function pick(index: number) {
+    if (options[index] && options[index].value !== value)
+      onChange(options[index].value);
+    close();
+    trigger.current?.focus();
+  }
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (disabled) {
+      setOpen(false);
+      setClosing(false);
+    }
+  }, [disabled]);
+  useLayoutEffect(() => {
+    if (!mounted) return;
+
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
@@ -119,12 +124,18 @@ export function GlideSelect({
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
-  useEffect(() => {
-    if (open)
-      menu.current
-        ?.querySelector<HTMLElement>(`[data-option-index="${active}"]`)
-        ?.scrollIntoView({ block: "nearest" });
-  }, [active, open]);
+  useLayoutEffect(() => {
+    if (!open || !menu.current) return;
+    const scroller = menu.current;
+    const option = scroller.querySelector<HTMLElement>(`[data-option-index="${active}"]`);
+    if (!option) return;
+    const top = option.offsetTop + (option.offsetParent as HTMLElement).offsetTop;
+    const bottom = top + option.offsetHeight;
+    if (top < scroller.scrollTop) scroller.scrollTop = top;
+    else if (bottom > scroller.scrollTop + scroller.clientHeight)
+      scroller.scrollTop = bottom - scroller.clientHeight;
+  }, [active, open, position.height]);
+
   return (
     <>
       <button
@@ -168,7 +179,7 @@ export function GlideSelect({
           } else if (event.key === "Tab" && open) close();
         }}
       >
-        <span>{options[selected]?.label || value}</span>
+        <span>{children ?? (options[selected]?.label || value)}</span>
         <ChevronDown size={13} className={open ? "is-open" : ""} />
       </button>
       {mounted &&

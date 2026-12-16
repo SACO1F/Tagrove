@@ -126,7 +126,7 @@ impl Store {
         let removed = self
             .conn
             .execute(
-                "DELETE FROM file_tags WHERE file_id=? AND source='folder' AND tag_id<>?",
+                "DELETE FROM file_tags WHERE file_id=? AND source='folder' AND tag_id<>? AND COALESCE(json_extract(ai_meta,'$.browserExtensionSource'),0)=0",
                 params![fid, tag.id],
             )
             .map_err(sql_err)?;

@@ -733,6 +733,8 @@ Office 预览模式=Office preview mode
 内容预览=Content preview
 原排版=Original layout
 预览引擎=Preview engine
+Office 预览引擎=Office preview engines
+未检测到可用引擎=No engine detected
 检测引擎=Detect engines
 正在检测本机预览引擎…=Detecting installed preview engines…
 未检测到可用预览引擎。安装 Microsoft Office、WPS Office 或 LibreOffice 后重新检测。=No preview engine detected. Install Microsoft Office, WPS Office or LibreOffice and detect again.
@@ -1342,6 +1344,7 @@ PDF / Office 源文件=PDF / Office source files
 展开标签索引=Expand tag index
 编辑标签{0}=Edit tag {0}
 重命名标签=Rename tag
+搜索资料、标签、或用自然语言筛选…=Search files, tags, or filter in natural language…
 搜索名称、标签、备注或文件正文…=Search names, tags, notes or content…
 查找筛选标签=Find filter tags
 点击名称包含，点击 − 排除=Click a name to include; click − to exclude
@@ -2491,3 +2494,47 @@ Object.assign(english, {
   "项目目标超过 16 KiB，请缩短内容。": "Shorten the project goal to 16 KiB or less.",
   "项目图谱预览": "Project graph preview",
 });
+Object.assign(english, {
+  "默认即关键词检索，按需开启": "Keyword search by default",
+  "语义联想": "Semantic",
+  "退出语义联想": "Exit semantic search",
+  "退出自然语言": "Exit natural language",
+  "语义": "Semantic",
+  "自然语言": "Natural language",
+  "未识别出筛选条件，请换一种描述。": "No filters recognized. Try rephrasing.",
+  "请先启用语义检索并建立索引。": "Enable semantic search and build an index first.",
+  "按 Enter 执行语义联想": "Press Enter to run semantic search",
+  "搜索名称、标签、正文，或用自然语言筛选...": "Search names, tags, text, or filter in natural language...",
+  "跳转并搜索全部资料...": "Go to and search all files...",
+  "最近搜索": "Recent searches",
+  "暂无搜索记录": "No recent searches",
+  "自然语言筛选示例": "Natural language examples",
+  "最近7天 修改的 PDF": "PDFs modified in the last 7 days",
+  "需要关注，PDF": "Needs attention, PDF",
+  "PDF 和 图片": "PDF and images",
+  "搜索中…": "Searching…",
+});
+Object.assign(english, {
+  "查看内容": "View content",
+  "关注": "Follow",
+  "识别详情": "Analysis details",
+  "归属 / 项目": "Folder / project",
+  "AI 建议标签": "Suggested AI tags",
+  "仅本机": "Local only",
+  "确认AI标签": "Accept AI tag",
+  "已整理": "Organized",
+  "添加标签整理": "Add a tag",
+  "上一份": "Previous",
+  "下一份": "Next",
+});
+Object.assign(english, {
+ "画面主色调":"Image palette", "复制颜色{0}":"Copy color {0}", "已复制颜色{0}":"Copied color {0}",
+ "案头手札":"Desk notebook", "收起手札":"Close notebook", "展开手札预览":"Expand notebook preview", "本地可用":"Available locally",
+ "展开识别摘要":"Expand analysis summary", "OCR 原文":"OCR text", "物理来源":"Physical source", "关联项目":"Link project", "暂无项目，请先在左侧创建项目":"Create a project in the sidebar first",
+ "AI 建议：":"AI suggestions:", "手记与备注":"Notes", "记录用途":"Record purpose", "拆解灵感":"Explore inspiration", "标记为已整理":"Mark organized", "双栏手札视图":"Two-column notebook"
+});
+Object.assign(english, {"下一步":"Next step"});
+
+Object.assign(english, {"取消需要关注":"Remove attention flag"});
+
+Object.assign(english, {"项目备注":"Project notes","项目备注超过 16 KiB，请缩短内容。":"Project notes exceed 16 KiB. Shorten the content.","记录项目背景、进展或其他备注。":"Record project context, progress or other notes.","浏览器采集":"Browser capture","来自浏览器采集的标签":"Tag associated with browser capture"});

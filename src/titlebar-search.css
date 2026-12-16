@@ -1,0 +1,258 @@
+.app-shell:has(> .app-topbar .titlebar-tools) {
+  grid-template-rows: 42px minmax(0, 1fr);
+}
+:root .app-shell > .app-topbar {
+  position: relative;
+  height: 42px;
+  overflow: visible;
+  z-index: 10;
+}
+.app-topbar .window-drag-region {
+  -webkit-app-region: drag;
+}
+.app-topbar .titlebar-tools,
+.app-topbar .titlebar-tools *,
+#workspace-filters,
+#workspace-filters * {
+  -webkit-app-region: no-drag;
+}
+.titlebar-tools {
+  --olive: #5e7326;
+  --olive-soft: #edf1e3;
+  --search-chip: #f1f2ec;
+  --search-border: #dcdfd4;
+  --search-bg: rgba(255, 255, 255, 0.86);
+  --search-hot: #fff;
+  --search-rule: #e2e5dc;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(185px, 100% - 560px, 450px);
+  container: search-width / inline-size;
+  font-size: 12px;
+  color: var(--ink);
+}
+[data-theme="dark"] .titlebar-tools {
+  --olive: #c7d994;
+  --olive-soft: #37432a;
+  --search-chip: #353a32;
+  --search-border: #535a49;
+  --search-bg: rgba(36, 39, 32, 0.9);
+  --search-hot: var(--panel);
+  --search-rule: #535a49;
+}
+.titlebar-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 4px 0 11px;
+  border-radius: 9999px;
+  border: 1px solid var(--search-border);
+  background: var(--search-bg);
+  cursor: text;
+  color: var(--muted);
+  transition:
+    background-color 0.14s,
+    border-color 0.14s,
+    box-shadow 0.14s;
+}
+.titlebar-tools[data-muted="true"] .titlebar-search:not(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--search-bg) 40%, transparent);
+  border-color: color-mix(in srgb, var(--search-border) 55%, transparent);
+}
+.titlebar-search:hover {
+  background: var(--search-hot);
+}
+.titlebar-search:focus-within {
+  background: var(--search-hot);
+  border-color: var(--olive);
+  box-shadow: 0 0 0 3px rgba(94, 115, 38, 0.13);
+}
+.titlebar-search > :not(input),
+.titlebar-tools svg {
+  flex: none;
+}
+.titlebar-tools .ai-mark {
+  color: var(--olive);
+}
+#workspace-search.titlebar-search input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.titlebar-search kbd {
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--search-chip);
+}
+.titlebar-search:focus-within kbd {
+  display: none;
+}
+.search-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--search-rule);
+}
+.app-shell .titlebar-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  height: 22px;
+  padding: 0 8px;
+  white-space: nowrap;
+  font: inherit;
+  border: 0;
+  border-radius: 9999px;
+  color: var(--ink);
+  background: var(--search-chip);
+  box-shadow: none;
+}
+.app-shell .titlebar-tools .search-clear {
+  padding: 0;
+  width: 20px;
+  color: var(--muted);
+  background: transparent;
+}
+.app-shell
+  .titlebar-tools
+  button:is(
+    :hover,
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    .engaged,
+    .mode-chip
+  ) {
+  color: var(--olive);
+  background: var(--olive-soft);
+}
+.app-shell .titlebar-tools .filter-button > span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  color: var(--search-hot);
+  background: var(--olive);
+}
+.titlebar-tools[data-compact="true"] .titlebar-search {
+  gap: 4px;
+  padding-left: 7px;
+}
+.app-shell
+  .titlebar-tools[data-compact="true"]
+  :is(.filter-button, .mode-chip) {
+  padding: 0 5px;
+  gap: 2px;
+}
+.app-shell .titlebar-tools[data-compact="true"] .mode-chip {
+  font-size: 11px;
+}
+@container search-width (width < 260px) {
+  .titlebar-search .mode-chip span {
+    display: none;
+  }
+  .titlebar-search .mode-chip::before {
+    content: "AI";
+  }
+  .titlebar-tools .titlebar-search {
+    gap: 3px;
+  }
+}
+@container search-width (width < 220px) {
+  .titlebar-search .mode-chip::before {
+    content: none;
+  }
+  .app-shell .titlebar-tools[data-compact="true"] .mode-chip {
+    padding: 0 3px;
+  }
+}
+
+.search-suggestions {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max(100%, 400px);
+  max-height: calc(100vh - 60px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  border: 1px solid var(--search-border);
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: 0 10px 32px rgb(26 34 12 / 14%);
+}
+.search-modes,
+.search-recent {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.search-modes {
+  border-bottom: 1px solid var(--search-rule);
+  padding: 0 2px 9px;
+}
+.search-modes > span {
+  margin-right: auto;
+}
+.search-modes > span,
+.search-recent > span,
+.search-suggestions p {
+  color: var(--muted);
+}
+.search-suggestions p {
+  margin: 10px 6px 5px;
+  overflow-wrap: anywhere;
+}
+.search-recent {
+  padding: 2px 6px;
+}
+.app-shell .titlebar-tools .search-recent button {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.app-shell .titlebar-tools .suggestion-row {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 7px;
+  height: 32px;
+  gap: 8px;
+  background: transparent;
+  border-radius: 7px;
+}
+.app-shell .titlebar-tools .suggestion-row:is(:hover, [aria-selected="true"]) {
+  background: var(--olive-soft);
+  color: var(--olive);
+}
+.suggestion-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-shell .titlebar-tools .search-configure {
+  margin-top: 8px;
+  white-space: normal;
+  height: auto;
+  padding: 5px 8px;
+}

@@ -230,6 +230,22 @@
     gap: var(--space-4);
   }
 }
+/* Wrapped captions and tags must reserve the same space on both sides. */
+@container facing (width > 730px) {
+  .fp-spread {
+    grid-template-rows: 1fr auto auto;
+    row-gap: var(--space-3);
+  }
+  .fp-page {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fp-caption, .fp-related {
+    align-self: start;
+  }
+}
 @container facing (max-width: 730px) {
   .fp-spread {
     grid-template-columns: minmax(0, 1fr);

@@ -1,28 +1,31 @@
-/* Fixed two-row geometry. Pane width is reserved by InspectorPane as well. */
 :root .app-shell .workspace-file-column {
   --toolbar-gutter:20px;
   --toolbar-gap:8px;
 }
-:root .app-shell .workspace-file-column > .page-heading {
-  display:flex; flex-direction:row; flex-wrap:nowrap; justify-content:space-between;
-  align-items:center; gap:var(--toolbar-gap);
-  height:64px; min-height:64px;
-  padding:16px var(--toolbar-gutter) 8px;
+
+:root .app-shell .workspace-file-column .files-toolbar {
+  display:grid;
+  grid-template-columns:minmax(0,max-content) max-content minmax(max-content,1fr) max-content;
+  grid-template-areas:"title count tools add";
+  align-items:center;
+  gap:var(--toolbar-gap);
+  flex:none;
+  padding:16px var(--toolbar-gutter) 12px;
+  position:relative;
+  z-index:3;
 }
-:root .app-shell .workspace-file-column .page-title-group,
-:root .app-shell .workspace-file-column .heading-search.tokenized-search {
-  display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center;
-  gap:var(--toolbar-gap); min-width:0;
+:root .app-shell .workspace-file-column .files-toolbar.two-rows {
+  grid-template-columns:max-content minmax(0,1fr) max-content;
+  grid-template-areas:"title title add" "count tools tools";
 }
-:root .app-shell .workspace-file-column .page-title-group {
-  flex:0 1 auto; height:36.4px;
-}
+:root .app-shell .files-toolbar .page-heading,
+:root .app-shell .files-toolbar .page-title-group {display:contents}
+.files-toolbar .result-count {grid-area:count}
+.files-toolbar .add-wrapper {grid-area:add}
+.files-toolbar .library-tools {grid-area:tools;justify-self:end}
 :root .app-shell .workspace-file-column .page-heading h1 {
   font-size:var(--type-title); line-height:1.4; margin:0; white-space:nowrap;
-  flex-shrink:0;
-}
-:root .app-shell .workspace-file-column .heading-search.is-collapsed {
-  position:static; width:auto; max-width:none; flex:none; transform:none;
+  grid-area:title;display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;
 }
 :root .app-shell .workspace-file-column .page-heading .add-wrapper {
   margin-left:auto; flex:none; align-self:center;
@@ -40,7 +43,7 @@
 }
 :root .app-shell .workspace-file-column .library-tools {
   justify-content:space-between; gap:var(--toolbar-gap);
-  padding:4px var(--toolbar-gutter) 12px;
+  width:max-content;max-width:none;padding:0;
 }
 :root .app-shell .workspace-file-column .library-tools .content-meta {
   justify-content:space-between; flex:1; min-width:0; padding:0;gap:var(--toolbar-gap);
@@ -64,25 +67,21 @@
   :root .app-shell .workspace-file-column .sort-direction > svg {display:block}
   :root .app-shell .workspace-file-column .sort-direction {width:24px;min-width:24px;padding:0;justify-content:center}
   :root .app-shell .workspace-file-column .sort-control .glide-select-trigger {padding-inline:3px;gap:2px}
-  :root .app-shell .workspace-file-column .facing-entry {padding-inline:5px;gap:0}
+:root .app-shell .workspace-file-column .facing-entry {
+  height:auto;
+  min-height:36px;
+  padding:8px 5px;
+  gap:4px;
+}
   :root .app-shell .workspace-file-column .facing-entry span {display:inline}
   :root .app-shell .workspace-file-column .view-controls {gap:0}
-
-:root .app-shell .workspace-file-column .heading-search.is-open {flex:none;position:static}
-:root .app-shell .workspace-file-column .page-heading:has(.heading-search.is-open) h1 {
-  display:block;position:static;width:auto;height:auto;overflow:visible;clip-path:none;
-}
-:root .app-shell .workspace-file-column .heading-search.is-open .unified-search-box {
-  position:absolute;left:8px;right:8px;top:100%;width:auto;max-width:none;z-index:25;
-  background:var(--panel);box-shadow:var(--shadow);border-radius:var(--radius-control);
-}
 
 :root .app-shell .workspace-file-column .visual-search > summary {display:flex;align-items:center;gap:4px;white-space:nowrap}
 :root .app-shell .workspace-file-column .library-tools .visual-search[open] {
   position:absolute;left:8px;right:8px;top:100%;z-index:26;max-width:calc(100% - 16px);
   background:var(--panel);box-shadow:var(--shadow);
 }
-:root .app-shell .workspace-file-column .library-tools {position:relative}
+:root .app-shell .workspace-file-column .library-tools {position:static}
   :root .app-shell .workspace-file-column .visual-search:not([open]) {width:28px;padding:0;min-width:28px}
   :root .app-shell .workspace-file-column .visual-search:not([open]) > summary {height:32px;justify-content:center;padding:0}
   :root .app-shell .workspace-file-column .visual-search:not([open]) > summary span {display:none}
@@ -92,6 +91,52 @@
 :root .app-shell .workspace-file-column .sort-control {margin-right:0}
 :root .app-shell .workspace-file-column .sort-direction:disabled {display:none}
 :root .app-shell .workspace-file-column .page-title-group > .result-count {gap:4px}
-:root .app-shell .workspace-file-column .library-tools .content-meta > .filter-button {
-  width:32px;height:32px;min-width:32px;padding:0;flex:none;
+.app-shell .workspace-file-column .active-filter-summary {
+  flex:none;
+  margin:0 var(--toolbar-gutter) 8px;
+  text-align:left;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
+.workspace-file-column > .content-body {border-top:0}
+.workspace-file-column > .content-body::before {
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:1px;
+  background:var(--line);
+  pointer-events:none;
+  opacity:0;
+  z-index:2;
+  transition:opacity 140ms ease;
+}
+.workspace-file-column > .content-body:has(> .file-area.is-scrolled)::before {opacity:.55}
+
+.app-shell:has(.titlebar-tools[data-muted="false"]) > .sidebar {
+  max-width:calc(100vw - var(--files-minimum) - 1px);
+}
+.workspace-split:not(.projects-host) {position:relative}
+.workspace-split > .inspector-reveal[data-overlay="true"] {
+  position:absolute;
+  inset:var(--files-header-height, 0px) 0 0 auto;
+  z-index:2;
+  max-width:100%;
+}
+
+:root .app-shell .workspace-file-column .sort-control > .sort-direction {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+}
+:root .app-shell .workspace-file-column .sort-control > .sort-direction > span { display: none; }
+:root .app-shell .workspace-file-column .sort-control > .sort-direction > svg { display: block; }
+:root .app-shell .workspace-file-column .sort-control > .sort-direction:hover { border: 0; background: var(--hover); }
+:root .app-shell .workspace-file-column .sort-control > .sort-direction:is([hidden],:disabled) { display: none; }

@@ -410,7 +410,7 @@ mod tests {
         );
         let f = s.file(first["id"].as_str().unwrap()).unwrap();
         assert_eq!(f.kind, "web");
-        assert!(f.tags.is_empty());
+        assert_eq!(f.tags.len(),1);assert_eq!(f.tags[0].name,"浏览器扩展");assert_eq!(f.tags[0].source,"folder");
         assert!(f.ai_task.is_none());
         assert!(f.web_source.is_some());
         for url in [
@@ -530,7 +530,7 @@ mod tests {
         assert_eq!(file["webSource"]["title"], "建筑参考");
         assert_eq!(file["note"], "备注保留");
         assert_eq!(file["favorite"], true);
-        assert_eq!(file["tags"][0]["name"], "项目甲");
+        assert!(file["tags"].as_array().unwrap().iter().any(|t|t["name"]=="项目甲"));
         assert_eq!(
             receiver
                 .capture(&payload(

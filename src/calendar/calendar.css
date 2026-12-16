@@ -324,7 +324,7 @@
   outline-offset: -2px;
 }
 .calendar-file:is(.is-selected, :hover) .calendar-caption {
-  color: var(--accent);
+  color: var(--ink);
 }
 .calendar-caption {
   white-space: nowrap;
@@ -371,14 +371,14 @@
   .calendar-switch button {
     transition: background-color var(--time-enter) var(--ease-standard);
   }
-  .calendar-scroll,
+  .calendar-scroll > *,
   .calendar-prints {
     animation: calendar-in var(--time-enter) var(--ease-enter);
   }
   .calendar-art .preview-image {
     transition: transform var(--time-panel) var(--ease-enter);
   }
-  .calendar-file:hover .preview-image {
+  .calendar-art:hover .preview-image {
     transform: scale(1.035);
   }
 }
@@ -515,3 +515,22 @@
   color:var(--ink); font-weight:var(--weight-medium);
 }
 .material-calendar .calendar-switch.reader-segment .reader-segment-thumb { background:var(--panel); }
+
+:root .app-shell .material-calendar .calendar-sheet .calendar-file,
+:root .app-shell .material-calendar .calendar-sheet .calendar-file:is(.is-selected,:hover,:focus-visible) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+:root .app-shell .material-calendar .calendar-caption { background: transparent; color: var(--ink); }
+
+.calendar-art { transition: border-color var(--time-hover) var(--ease-standard), box-shadow var(--time-hover) var(--ease-standard); }
+.calendar-art:hover, .calendar-file:focus-visible .calendar-art {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-lift);
+}
+@media (prefers-reduced-motion: reduce) { .calendar-art { transition: none; } }
+
+:root .app-shell .material-calendar .calendar-switch.reader-segment > button[aria-pressed="true"] { color: var(--accent); }
+:root .app-shell .calendar-title > .glide-select-trigger { background: transparent; border: 0; box-shadow: none; height: auto; padding: 0; font: inherit; }
+.calendar-title > .glide-select-trigger > span { display: inline-flex; align-items: baseline; gap: var(--space-2); }

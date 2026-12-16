@@ -314,6 +314,7 @@ impl Store {
             std::fs::remove_file(root.join("restore-state.toml"))
                 .map_err(|e| err("STORAGE_UNAVAILABLE", e))?;
         }
+        crate::capture_options::restore_browser_sources(&store.conn)?;
         Ok(store)
     }
     pub fn validate(&self) -> Result<()> {
@@ -339,7 +340,7 @@ impl Store {
             .ok_or_else(|| err("FILE_NOT_FOUND", "文件记录不存在或已移除"))
     }
     pub fn file_tags(&self, id: &str) -> Result<Vec<Tag>> {
-        let mut st=self.conn.prepare("SELECT t.id,t.name,t.version,t.created_by,ft.source,ft.ai_meta,(SELECT COALESCE(json_group_array(name),'[]') FROM (SELECT name FROM tag_aliases WHERE tag_id=t.id ORDER BY alias_key)) FROM tags t JOIN file_tags ft ON t.id=ft.tag_id WHERE ft.file_id=? ORDER BY t.name_key").map_err(sql_err)?;
+        let mut st=self.conn.prepare("SELECT t.id,t.name,t.version,t.created_by,ft.source,ft.ai_meta,COALESCE(json_extract(ft.ai_meta,'$.browserExtensionSource'),0)=1 ,(SELECT COALESCE(json_group_array(name),'[]') FROM (SELECT name FROM tag_aliases WHERE tag_id=t.id ORDER BY alias_key)) FROM tags t JOIN file_tags ft ON t.id=ft.tag_id WHERE ft.file_id=? ORDER BY t.name_key").map_err(sql_err)?;
         let rows = st
             .query_map([id], |r| {
                 Ok(Tag {
@@ -351,7 +352,8 @@ impl Store {
                     accepted: false,
                     source: r.get(4)?,
                     ai: serde_json::from_str(&r.get::<_, String>(5)?).ok(),
-                    aliases: serde_json::from_str(&r.get::<_, String>(6)?).unwrap_or_default(),
+                    capture_source: r.get(6)?,
+                    aliases: serde_json::from_str(&r.get::<_, String>(7)?).unwrap_or_default(),
                 })
             })
             .map_err(sql_err)?;
@@ -359,7 +361,7 @@ impl Store {
             .map_err(sql_err)
     }
     pub fn tags(&self) -> Result<Vec<Tag>> {
-        let mut st=self.conn.prepare("WITH tally AS (SELECT ft.tag_id,COUNT(CASE WHEN f.removed_at IS NULL THEN f.id END) AS n,MAX(CASE WHEN ft.source='ai' THEN json_extract(ft.ai_meta,'$.confirmed')=1 ELSE 0 END) AS confirmed FROM file_tags ft JOIN files f INDEXED BY files_tag_counts ON f.id=ft.file_id GROUP BY ft.tag_id) SELECT t.id,t.name,t.version,COALESCE(a.n,0),t.created_by,COALESCE(a.confirmed,0),(SELECT COALESCE(json_group_array(name),'[]') FROM (SELECT name FROM tag_aliases WHERE tag_id=t.id ORDER BY alias_key)) FROM tags t LEFT JOIN tally a ON a.tag_id=t.id ORDER BY t.last_used DESC,t.name_key").map_err(sql_err)?;
+        let mut st=self.conn.prepare("WITH tally AS (SELECT ft.tag_id,COUNT(CASE WHEN f.removed_at IS NULL THEN f.id END) AS n,MAX(CASE WHEN ft.source='ai' THEN json_extract(ft.ai_meta,'$.confirmed')=1 ELSE 0 END) AS confirmed FROM file_tags ft JOIN files f INDEXED BY files_tag_counts ON f.id=ft.file_id GROUP BY ft.tag_id) SELECT t.id,t.name,t.version,COALESCE(a.n,0),t.created_by,COALESCE(a.confirmed,0),EXISTS(SELECT 1 FROM file_tags cft JOIN files cf ON cf.id=cft.file_id WHERE cft.tag_id=t.id AND cf.removed_at IS NULL AND COALESCE(json_extract(cft.ai_meta,'$.browserExtensionSource'),0)=1),(SELECT COALESCE(json_group_array(name),'[]') FROM (SELECT name FROM tag_aliases WHERE tag_id=t.id ORDER BY alias_key)) FROM tags t LEFT JOIN tally a ON a.tag_id=t.id ORDER BY t.last_used DESC,t.name_key").map_err(sql_err)?;
         let rows = st
             .query_map([], |r| {
                 Ok(Tag {
@@ -369,7 +371,8 @@ impl Store {
                     count: r.get(3)?,
                     created_by: r.get(4)?,
                     accepted: r.get(5)?,
-                    aliases: serde_json::from_str(&r.get::<_, String>(6)?).unwrap_or_default(),
+                    capture_source: r.get(6)?,
+                    aliases: serde_json::from_str(&r.get::<_, String>(7)?).unwrap_or_default(),
                     ..Default::default()
                 })
             })
@@ -427,7 +430,7 @@ impl Store {
         Ok(json!(colors))
     }
     pub fn bootstrap(&self) -> Result<Value> {
-        let (all,inbox,starred,unavailable):(i64,i64,i64,i64)=self.conn.query_row("SELECT COUNT(*),COALESCE(SUM((NOT EXISTS(SELECT 1 FROM file_tags WHERE file_id=f.id) OR EXISTS(SELECT 1 FROM file_tags WHERE file_id=f.id AND source='ai' AND COALESCE(json_extract(ai_meta,'$.confirmed'),0)=0))),0),COALESCE(SUM(favorite),0),COALESCE(SUM(status IN ('missing','offline','inaccessible')),0) FROM files f WHERE removed_at IS NULL",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(sql_err)?;
+        let (all,inbox,starred,unavailable):(i64,i64,i64,i64)=self.conn.query_row(&format!("SELECT COUNT(*),COALESCE(SUM({}),0),COALESCE(SUM(favorite),0),COALESCE(SUM({}),0) FROM files f WHERE removed_at IS NULL",crate::notebook_state::INBOX_SQL,crate::notebook_state::ATTENTION_SQL),[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(sql_err)?;
         let time = now();
         let recent: i64 = self.conn.query_row(
             "SELECT COUNT(*) FROM files WHERE removed_at IS NULL AND added>=? AND added<=?",
@@ -436,7 +439,7 @@ impl Store {
         let mut settings = serde_json::Map::new();
         let mut st = self
             .conn
-            .prepare("SELECT key,value FROM settings WHERE key NOT IN ('aiReviewHistory','semanticConfig')")
+            .prepare("SELECT key,value FROM settings WHERE key NOT IN ('aiReviewHistory','semanticConfig') AND key NOT LIKE 'annotation:%'")
             .map_err(sql_err)?;
         let entries = st
             .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
